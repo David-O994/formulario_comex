@@ -17,9 +17,9 @@ app.use('/api/quotations', quotationRoutes);
 app.use('/api/tarifa-cotizador', tarifaCotizadorRoutes); // <--- 2. REGISTRA LA NUEVA RUTA AQUÍ
 
 app.listen(3000, () => {
-  console.log('Servidor corriendo en http://localhost:3000');
+    console.log('Servidor corriendo en http://localhost:3000');
 });
 
 app.get('/ping', (req, res) => {
-  res.send('pong');
+    res.send('pong');
 });
