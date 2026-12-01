@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
+import { apiFetch } from "./utils/apiFetch";
 
 const cargarImagen = (src) =>
   new Promise((resolve, reject) => {
@@ -9,7 +10,7 @@ const cargarImagen = (src) =>
     img.src = src;
   });
 
-function HistorialCotizaciones({ user, token, onLogout, forcedView }) {
+function HistorialCotizaciones({ user, forcedView }) {
   const [dataList, setDataList] = useState([]);
   const [loadingData, setLoadingData] = useState(false);
   const [exportandoId, setExportandoId] = useState(null);
@@ -163,7 +164,7 @@ function HistorialCotizaciones({ user, token, onLogout, forcedView }) {
     const esVistaMisCotizaciones =
       (user?.role === "usuario" || user?.role === "admin") && forcedView === "mis-cotizaciones";
 
-    if (!user || !token || (!esVistaAdminHistorial && !esVistaMisCotizaciones)) {
+    if (!user || (!esVistaAdminHistorial && !esVistaMisCotizaciones)) {
       return;
     }
 
@@ -177,20 +178,13 @@ function HistorialCotizaciones({ user, token, onLogout, forcedView }) {
           ? "http://localhost:3000/api/quotations/admin/all"
           : "http://localhost:3000/api/quotations/mis-cotizaciones";
 
-        const res = await fetch(endpoint, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
-
-        const data = await res.json();
+        const res = await apiFetch(endpoint);
 
         if (res.status === 401) {
-          onLogout();
-          alert("Tu sesión ha expirado. Inicia sesión nuevamente.");
-          window.location.href = "/login";
           return;
         }
+
+        const data = await res.json();
 
         if (!res.ok) {
           throw new Error(data.error || "No se pudieron cargar los datos.");
@@ -216,7 +210,7 @@ function HistorialCotizaciones({ user, token, onLogout, forcedView }) {
     return () => {
       cancelado = true;
     };
-  }, [user, token, forcedView, onLogout]);
+  }, [user, forcedView]);
 
   return (
     <section className="form-container" style={{ width: "100%", maxWidth: "1100px", padding: 0, overflow: "hidden" }}>

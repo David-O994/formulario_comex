@@ -405,6 +405,10 @@ textarea {
   background-color: #004A92;
   color: #ffffff;
   font-weight: 600;
-  text-align: left;
+  text-align: center;
   padding: 10px 12px;
+}
+
+.custom-table td {
+  text-align: left;
 }

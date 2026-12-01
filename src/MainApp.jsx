@@ -5,8 +5,8 @@ import "./MainApp.css";
 
 function MainApp({ user, token, onLogout, forcedView }) {
   const esAdmin = user?.role === "admin";
-  const esUsuario = Boolean(user && token && user.role === "usuario");
-  const estaAutenticado = Boolean(user && token);
+  const esUsuario = Boolean(user && user.role === "usuario");
+  const estaAutenticado = Boolean(user);
   const esVistaListaUsuarios = forcedView === "lista-usuarios" && esAdmin;
   const esVistaHistorial =
     (forcedView === "historial" && esAdmin) ||
@@ -115,14 +115,12 @@ function MainApp({ user, token, onLogout, forcedView }) {
           {esVistaListaUsuarios ? (
             <ListaUsuarios
               user={user}
-              token={token}
               onLogout={onLogout}
             />
           ) : esVistaHistorial ? (
             /* VISTA DE HISTORIAL (Admin o Usuario según corresponda) */
             <HistorialCotizaciones
               user={user}
-              token={token}
               onLogout={onLogout}
               forcedView={forcedView}
             />

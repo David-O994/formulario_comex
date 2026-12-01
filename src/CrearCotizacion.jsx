@@ -1,18 +1,51 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import "./App.css";
+import { apiFetch } from "./utils/apiFetch";
+
+const LIMITE_TONELADAS = 250000;
+const PUERTOS_CHILE = ["San Antonio", "Valparaíso"];
+const DESTINO_CALLAO = "Callao (Perú)";
 
 const formularioInicial = {
+  tipoOperacion: "Importacion", // "Importacion" o "Exportacion"
   origin: "",
   destination: "",
   weight: "",
   unidadPeso: "kg", // "kg" o "t"
   valorCarga: "",   // Opcional
+  costosVarios: "", // Opcional
   tasaArancel: "6", // "6" o "0"
   description: "",
 };
 
-function CrearCotizacion({ user, token, onLogout }) {
+function normalizarTexto(texto = "") {
+  return texto
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase();
+}
+
+function esPuertoExportacion(nombre = "") {
+  const norm = normalizarTexto(nombre);
+  return PUERTOS_CHILE.some((p) => normalizarTexto(p) === norm);
+}
+
+function esCallao(nombre = "") {
+  return normalizarTexto(nombre) === normalizarTexto(DESTINO_CALLAO);
+}
+
+function formatMiles(numero) {
+  const limpio = Number.isFinite(Number(numero)) ? Math.round(Number(numero)) : 0;
+  return limpio.toLocaleString("es-CL");
+}
+
+function formatUSD(numero) {
+  return `$${formatMiles(numero)} USD`;
+}
+
+function CrearCotizacion({ user, onLogout }) {
   const [paso, setPaso] = useState(1);
   const [formulario, setFormulario] = useState(formularioInicial);
   const [errores, setErrores] = useState({});
@@ -39,9 +72,16 @@ function CrearCotizacion({ user, token, onLogout }) {
     fetchTarifasDB();
   }, []);
 
-  const origenesDisponibles = Array.from(
+  const todosLosOrigenes = Array.from(
     new Set(tarifasDB.map((t) => t.origen))
   ).filter(Boolean);
+
+  const origenesDisponibles = todosLosOrigenes.filter((origen) => {
+    if (formulario.tipoOperacion === "Exportacion") {
+      return esPuertoExportacion(origen);
+    }
+    return !esPuertoExportacion(origen);
+  });
 
   const destinosDisponibles = Array.from(
     new Set(
@@ -49,7 +89,14 @@ function CrearCotizacion({ user, token, onLogout }) {
         .filter((t) => t.origen === formulario.origin)
         .map((t) => t.destino)
     )
-  ).filter(Boolean);
+  )
+    .filter(Boolean)
+    .filter((destino) => {
+      if (formulario.tipoOperacion === "Exportacion") {
+        return esCallao(destino);
+      }
+      return !esCallao(destino);
+    });
 
   const rutaSeleccionada = tarifasDB.find(
     (t) => t.origen === formulario.origin && t.destino === formulario.destination
@@ -61,6 +108,8 @@ function CrearCotizacion({ user, token, onLogout }) {
     return formulario.unidadPeso === "t" ? valor * 1000 : valor;
   };
 
+  const obtenerPesoEnToneladas = () => obtenerPesoEnKg() / 1000;
+
   const calcularContenedores = () => {
     const kg = obtenerPesoEnKg();
     if (kg <= 0) return [{ tipo: "20'", cantidad: 1 }];
@@ -71,7 +120,7 @@ function CrearCotizacion({ user, token, onLogout }) {
     if (kg <= cap20) {
       return [{ tipo: "20'", cantidad: 1 }];
     }
-    
+
     if (kg > cap20 && kg <= cap20 * 2) {
       if (kg > cap40) {
         return [{ tipo: "20'", cantidad: 2 }];
@@ -110,57 +159,14 @@ function CrearCotizacion({ user, token, onLogout }) {
   const contenedoresSugeridos = calcularContenedores();
   const totalContenedores = contenedoresSugeridos.reduce((acc, c) => acc + c.cantidad, 0);
 
-  const calcularPrecioTotal = () => {
-    if (!rutaSeleccionada || !rutaSeleccionada.tarifas) return { min: 0, max: 0 };
-
-    let fleteMin = 0;
-    let fleteMax = 0;
-
-    const tarifa20Min = Number(rutaSeleccionada.tarifas['20']?.min || 0);
-    const tarifa20Max = Number(rutaSeleccionada.tarifas['20']?.max || 0);
-    const tarifa40Min = Number(rutaSeleccionada.tarifas['40']?.min || 0);
-    const tarifa40Max = Number(rutaSeleccionada.tarifas['40']?.max || 0);
-
-    contenedoresSugeridos.forEach((c) => {
-      if (c.tipo === "20'") {
-        fleteMin += tarifa20Min * c.cantidad;
-        fleteMax += tarifa20Max * c.cantidad;
-      } else if (c.tipo === "40'") {
-        fleteMin += tarifa40Min * c.cantidad;
-        fleteMax += tarifa40Max * c.cantidad;
-      }
-    });
-
-    const valorCargaNum = parseFloat(formulario.valorCarga);
-    const tieneValorCarga = !isNaN(valorCargaNum) && valorCargaNum > 0;
-
-    if (!tieneValorCarga) {
-      return { min: fleteMin, max: fleteMax };
-    }
-
-    const tasaArancel = formulario.tasaArancel === "0" ? 0 : 0.06;
-
-    const calcularTotalConTributos = (flete) => {
-      const cif = flete + valorCargaNum;
-      const arancel = cif * tasaArancel;
-      const iva = (cif + arancel) * 0.19;
-      return cif + arancel + iva;
-    };
-
-    return {
-      min: calcularTotalConTributos(fleteMin),
-      max: calcularTotalConTributos(fleteMax)
-    };
-  };
-
-  const precioEstimado = calcularPrecioTotal();
   const fleteBaseEstimado = (() => {
     if (!rutaSeleccionada || !rutaSeleccionada.tarifas) return { min: 0, max: 0 };
-    let min = 0, max = 0;
-    const tarifa20Min = Number(rutaSeleccionada.tarifas['20']?.min || 0);
-    const tarifa20Max = Number(rutaSeleccionada.tarifas['20']?.max || 0);
-    const tarifa40Min = Number(rutaSeleccionada.tarifas['40']?.min || 0);
-    const tarifa40Max = Number(rutaSeleccionada.tarifas['40']?.max || 0);
+    let min = 0;
+    let max = 0;
+    const tarifa20Min = Number(rutaSeleccionada.tarifas["20"]?.min || 0);
+    const tarifa20Max = Number(rutaSeleccionada.tarifas["20"]?.max || 0);
+    const tarifa40Min = Number(rutaSeleccionada.tarifas["40"]?.min || 0);
+    const tarifa40Max = Number(rutaSeleccionada.tarifas["40"]?.max || 0);
 
     contenedoresSugeridos.forEach((c) => {
       if (c.tipo === "20'") {
@@ -174,12 +180,55 @@ function CrearCotizacion({ user, token, onLogout }) {
     return { min, max };
   })();
 
+  const calcularPrecioTotal = () => {
+    if (!rutaSeleccionada || !rutaSeleccionada.tarifas) return { min: 0, max: 0 };
+
+    const valorCargaNum = parseFloat(formulario.valorCarga);
+    const tieneValorCarga = !isNaN(valorCargaNum) && valorCargaNum > 0 ? valorCargaNum : 0;
+
+    const costosVariosNum = parseFloat(formulario.costosVarios);
+    const tieneCostosVarios = !isNaN(costosVariosNum) && costosVariosNum > 0 ? costosVariosNum : 0;
+
+    if (formulario.tipoOperacion === "Exportacion") {
+      const adicionalesExport = tieneValorCarga + tieneCostosVarios;
+      return {
+        min: fleteBaseEstimado.min + adicionalesExport,
+        max: fleteBaseEstimado.max + adicionalesExport,
+      };
+    }
+
+    // Importacion: sumar costos varios al valor de carga
+    const valorBaseCarga = tieneValorCarga + tieneCostosVarios;
+    if (valorBaseCarga <= 0) {
+      return { min: fleteBaseEstimado.min, max: fleteBaseEstimado.max };
+    }
+
+    const tasaArancel = formulario.tasaArancel === "0" ? 0 : 0.06;
+
+    const calcularTotalConTributos = (flete) => {
+      const cif = flete + valorBaseCarga;
+      const arancel = cif * tasaArancel;
+      const iva = (cif + arancel) * 0.19;
+      return cif + arancel + iva;
+    };
+
+    return {
+      min: calcularTotalConTributos(fleteBaseEstimado.min),
+      max: calcularTotalConTributos(fleteBaseEstimado.max),
+    };
+  };
+
+  const precioEstimado = calcularPrecioTotal();
+
   const manejarCambio = (evento) => {
     const { name, value } = evento.target;
 
     setFormulario((anterior) => {
       const nuevoFormulario = { ...anterior, [name]: value };
-      if (name === "origin") {
+      if (name === "tipoOperacion") {
+        nuevoFormulario.origin = "";
+        nuevoFormulario.destination = "";
+      } else if (name === "origin") {
         nuevoFormulario.destination = "";
       }
       return nuevoFormulario;
@@ -193,10 +242,13 @@ function CrearCotizacion({ user, token, onLogout }) {
     }
   };
 
-  const validarPaso = () => {
+  const validarPaso = (pasoAValidar = paso) => {
     const nuevosErrores = {};
 
-    if (paso === 1) {
+    if (pasoAValidar === 1) {
+      if (!formulario.tipoOperacion) {
+        nuevosErrores.tipoOperacion = "Selecciona un tipo de operación.";
+      }
       if (!formulario.origin) nuevosErrores.origin = "Selecciona un origen.";
       if (!formulario.destination) nuevosErrores.destination = "Selecciona un destino.";
       if (formulario.origin && formulario.origin === formulario.destination) {
@@ -204,14 +256,17 @@ function CrearCotizacion({ user, token, onLogout }) {
       }
     }
 
-    if (paso === 2) {
-      if (
-        !formulario.weight ||
-        !Number.isFinite(Number(formulario.weight)) ||
-        Number(formulario.weight) <= 0
-      ) {
+    if (pasoAValidar === 2) {
+      const pesoNum = Number(formulario.weight);
+      if (!formulario.weight || !Number.isFinite(pesoNum) || pesoNum <= 0) {
         nuevosErrores.weight = "El peso debe ser mayor que 0.";
+      } else {
+        const pesoEnToneladas = formulario.unidadPeso === "t" ? pesoNum : pesoNum / 1000;
+        if (pesoEnToneladas > LIMITE_TONELADAS) {
+          nuevosErrores.weight = `El peso no puede superar las ${formatMiles(LIMITE_TONELADAS)} toneladas.`;
+        }
       }
+
       if (!formulario.description.trim()) {
         nuevosErrores.description = "Ingresa una descripción.";
       }
@@ -221,22 +276,46 @@ function CrearCotizacion({ user, token, onLogout }) {
     return Object.keys(nuevosErrores).length === 0;
   };
 
-  const manejarContinuar = () => {
-    if (!validarPaso()) return;
+  const manejarContinuar = (evento) => {
+    if (evento) {
+      evento.preventDefault();
+      evento.stopPropagation();
+    }
+    if (!validarPaso(paso)) return;
     setErrores({});
-    setPaso(2);
+    setPaso((actual) => Math.min(actual + 1, 3));
   };
 
-  const manejarVolver = () => {
+  const manejarVolver = (evento) => {
+    if (evento) {
+      evento.preventDefault();
+      evento.stopPropagation();
+    }
     setErrores({});
-    setPaso(1);
+    setPaso((actual) => Math.max(actual - 1, 1));
+  };
+
+  const manejarKeyDownFormulario = (evento) => {
+    const tag = evento.target.tagName;
+    if (evento.key === "Enter" && paso < 3 && (tag === "INPUT" || tag === "SELECT")) {
+      evento.preventDefault();
+      manejarContinuar();
+    }
   };
 
   const manejarEnvio = async (evento) => {
     evento.preventDefault();
-    if (!validarPaso()) return;
 
-    if (!token) {
+    if (paso !== 3) {
+      return;
+    }
+
+    if (!validarPaso(1) || !validarPaso(2)) {
+      setPaso(1);
+      return;
+    }
+
+    if (!user) {
       alert("Tu sesión no está activa. Inicia sesión nuevamente.");
       return;
     }
@@ -248,19 +327,24 @@ function CrearCotizacion({ user, token, onLogout }) {
 
     setEnviando(true);
 
-    const pesoKg = obtenerPesoEnKg();
-    const pesoToneladas = pesoKg / 1000;
+    const pesoToneladas = obtenerPesoEnToneladas();
     const tieneValorCarga = formulario.valorCarga !== "" && !isNaN(Number(formulario.valorCarga));
+    const tieneCostosVarios = formulario.costosVarios !== "" && !isNaN(Number(formulario.costosVarios));
+    const incluyeMontoAdicional = tieneValorCarga || tieneCostosVarios;
 
     const datosCotizacion = {
+      tipoOperacion: formulario.tipoOperacion,
       origen: formulario.origin.trim(),
       destino: formulario.destination.trim(),
       weight: pesoToneladas,
       valorCarga: tieneValorCarga ? Number(formulario.valorCarga) : undefined,
-      precio: tieneValorCarga ? {
-        min: precioEstimado.min,
-        max: precioEstimado.max,
-      } : undefined,
+      costosVarios: tieneCostosVarios ? Number(formulario.costosVarios) : undefined,
+      precio: incluyeMontoAdicional
+        ? {
+            min: precioEstimado.min,
+            max: precioEstimado.max,
+          }
+        : undefined,
       description: formulario.description.trim(),
       contenedores: totalContenedores,
       tarifas: {
@@ -270,18 +354,21 @@ function CrearCotizacion({ user, token, onLogout }) {
       transito: {
         minDias: rutaSeleccionada.transito?.minDias || 0,
         maxDias: rutaSeleccionada.transito?.maxDias || 0,
-      }
+      },
     };
 
     try {
-      const respuesta = await fetch("http://localhost:3000/api/quotations", {
+      const respuesta = await apiFetch("http://localhost:3000/api/quotations", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify(datosCotizacion),
       });
+
+      if (respuesta.status === 401) {
+        return;
+      }
 
       const data = await respuesta.json();
 
@@ -301,23 +388,82 @@ function CrearCotizacion({ user, token, onLogout }) {
     }
   };
 
-  const estaAutenticado = Boolean(token && user);
+  const estaAutenticado = Boolean(user);
+
+  const renderPrecioEstimado = () => (
+    <div
+      style={{
+        marginTop: "1rem",
+        marginBottom: "1.5rem",
+        padding: "0.75rem",
+        backgroundColor: "#e7f5ff",
+        borderRadius: "6px",
+        border: "1px solid #74c0fc",
+        textAlign: "center",
+      }}
+    >
+      <span
+        style={{
+          display: "block",
+          fontSize: "0.85rem",
+          color: "#1c7ed6",
+          fontWeight: "bold",
+          textTransform: "uppercase",
+        }}
+      >
+        Precio Estimado del Envío:
+      </span>
+      <span style={{ fontSize: "1.2rem", fontWeight: "bold", color: "#212529" }}>
+        {formatUSD(precioEstimado.min)} — {formatUSD(precioEstimado.max)}
+      </span>
+    </div>
+  );
+
+  const valorCargaMostrable =
+    formulario.valorCarga !== "" && !isNaN(Number(formulario.valorCarga))
+      ? formatUSD(Number(formulario.valorCarga))
+      : "No especificado";
+
+  const costosVariosMostrable =
+    formulario.costosVarios !== "" && !isNaN(Number(formulario.costosVarios))
+      ? formatUSD(Number(formulario.costosVarios))
+      : "No especificado";
+
+  const contenedoresResumenTexto = contenedoresSugeridos
+    .map((c) => `Contenedor ${c.tipo} x ${c.cantidad}`)
+    .join(", ");
+
+  const esImportacion = formulario.tipoOperacion === "Importacion";
+  const valorCargaNum = parseFloat(formulario.valorCarga);
+  const tieneValorCargaPositivo = !isNaN(valorCargaNum) && valorCargaNum > 0 ? valorCargaNum : 0;
+  const costosVariosNum = parseFloat(formulario.costosVarios);
+  const tieneCostosVariosPositivo = !isNaN(costosVariosNum) && costosVariosNum > 0 ? costosVariosNum : 0;
+  const aplicaTributosImportacion =
+    esImportacion && tieneValorCargaPositivo + tieneCostosVariosPositivo > 0;
+
+  const textoArancel = aplicaTributosImportacion
+    ? formulario.tasaArancel === "0"
+      ? "0% (Exento)"
+      : "6% (General)"
+    : "No aplica";
+
+  const textoIva = aplicaTributosImportacion ? "19%" : "No aplica";
 
   return (
     <div className="dashboard-page" style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
       {/* HEADER UNIFICADO */}
       <header className="dashboard-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "1rem" }}>
         <nav style={{ display: "flex", alignItems: "center", gap: "1rem", flexWrap: "wrap" }}>
-          <a 
-            href="https://www.cintac.cl/" 
-            target="_blank" 
-            rel="noopener noreferrer" 
+          <a
+            href="https://www.cintac.cl/"
+            target="_blank"
+            rel="noopener noreferrer"
             style={{ display: "flex", alignItems: "center", textDecoration: "none" }}
           >
-            <img 
-              src="/cintac_logo.png" 
-              alt="Logo CINTAC" 
-              style={{ height: "28px", width: "auto", objectFit: "contain" }} 
+            <img
+              src="/cintac_logo.png"
+              alt="Logo CINTAC"
+              style={{ height: "28px", width: "auto", objectFit: "contain" }}
             />
           </a>
           <span>|</span>
@@ -378,37 +524,43 @@ function CrearCotizacion({ user, token, onLogout }) {
       </header>
 
       {/* CONTENIDO PRINCIPAL */}
-      <main 
-        className="dashboard-main-wrapper" 
-        style={{ 
+      <main
+        className="dashboard-main-wrapper"
+        style={{
           flex: 1,
-          padding: "2rem", 
-          display: "flex", 
-          flexDirection: "column", 
-          alignItems: "center", 
-          justifyContent: "center" 
+          padding: "2rem",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center"
         }}
       >
         <section className="form-container" style={{ width: "100%", maxWidth: "600px" }}>
-          <form onSubmit={manejarEnvio}>
+          <form onSubmit={manejarEnvio} onKeyDown={manejarKeyDownFormulario}>
             {/* ENCABEZADO CON FONDO NARANJA */}
             <div className="form-card-header">
               <h2>Cotiza tu Envío</h2>
               <p className="step-description">Completa los datos de tu próximo envío.</p>
             </div>
 
-              <div className="steps" style={{ marginTop: "1rem" }}>
-                {[1, 2].map((numeroPaso) => (
-                  <div
-                    key={numeroPaso}
-                    className={`step ${numeroPaso === paso ? "active" : ""} ${numeroPaso < paso ? "completed" : ""}`}
-                  >
-                    <span>{numeroPaso}</span>
-                    <small>{numeroPaso === 1 ? "Ruta" : "Carga"}</small>
-                  </div>
-                ))}
-              </div>
+            {/* BARRA DE PROGRESO: Ruta -> Carga -> Resumen */}
+            <div className="steps" style={{ marginTop: "1rem" }}>
+              {[
+                { numero: 1, etiqueta: "Ruta" },
+                { numero: 2, etiqueta: "Carga" },
+                { numero: 3, etiqueta: "Resumen" },
+              ].map(({ numero, etiqueta }) => (
+                <div
+                  key={numero}
+                  className={`step ${numero === paso ? "active" : ""} ${numero < paso ? "completed" : ""}`}
+                >
+                  <span>{numero}</span>
+                  <small>{etiqueta}</small>
+                </div>
+              ))}
+            </div>
 
+            {/* PANTALLA 1: RUTA */}
             {paso === 1 && (
               <div className="form-step">
                 <h3 style={{ fontSize: "1.2rem", marginBottom: "0.5rem" }}>Información del envío</h3>
@@ -419,14 +571,32 @@ function CrearCotizacion({ user, token, onLogout }) {
                 ) : (
                   <>
                     <div className="field">
-                      <label htmlFor="origin" style={{ textAlign: "left" }}>Selecciona origen <span>*</span></label>
+                      <label htmlFor="tipoOperacion" style={{ textAlign: "left" }}>
+                        Tipo de operacion <span>(*)</span>
+                      </label>
+                      <select
+                        id="tipoOperacion"
+                        name="tipoOperacion"
+                        value={formulario.tipoOperacion}
+                        onChange={manejarCambio}
+                        className={errores.tipoOperacion ? "input-error" : ""}
+                      >
+                        <option value="Importacion">Importación</option>
+                        <option value="Exportacion">Exportación</option>
+                      </select>
+                      {errores.tipoOperacion && <span className="error">{errores.tipoOperacion}</span>}
+                    </div>
+
+                    <div className="field">
+                      <label htmlFor="origin" style={{ textAlign: "left" }}>
+                        Selecciona origen <span>(*)</span>
+                      </label>
                       <select
                         id="origin"
                         name="origin"
                         value={formulario.origin}
                         onChange={manejarCambio}
                         className={errores.origin ? "input-error" : ""}
-                        required
                       >
                         <option value="">Selecciona un origen</option>
                         {origenesDisponibles.map((origen) => (
@@ -437,7 +607,9 @@ function CrearCotizacion({ user, token, onLogout }) {
                     </div>
 
                     <div className="field">
-                      <label htmlFor="destination" style={{ textAlign: "left" }}>Selecciona destino <span>*</span></label>
+                      <label htmlFor="destination" style={{ textAlign: "left" }}>
+                        Selecciona destino <span>(*)</span>
+                      </label>
                       <select
                         id="destination"
                         name="destination"
@@ -445,7 +617,6 @@ function CrearCotizacion({ user, token, onLogout }) {
                         onChange={manejarCambio}
                         className={errores.destination ? "input-error" : ""}
                         disabled={!formulario.origin}
-                        required
                       >
                         <option value="">Selecciona un destino</option>
                         {destinosDisponibles.map((destino) => (
@@ -461,20 +632,23 @@ function CrearCotizacion({ user, token, onLogout }) {
 
                       {errores.destination && <span className="error">{errores.destination}</span>}
                     </div>
+
+                    {renderPrecioEstimado()}
                   </>
                 )}
               </div>
             )}
 
+            {/* PANTALLA 2: CARGA */}
             {paso === 2 && (
               <div className="form-step">
                 <h3 style={{ fontSize: "1.2rem", marginBottom: "0.5rem" }}>Información de la carga</h3>
-                <p className="step-description">Cuéntanos qué deseas enviar.</p>
+                <p className="step-description">Llena la información de tu envío.</p>
 
                 <div className="field">
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.25rem" }}>
                     <label htmlFor="weight" style={{ margin: 0, textAlign: "left" }}>Peso <span>*</span></label>
-                    
+
                     <div style={{ display: "flex", background: "#e9ecef", borderRadius: "4px", padding: "2px" }}>
                       <button
                         type="button"
@@ -515,12 +689,12 @@ function CrearCotizacion({ user, token, onLogout }) {
                       type="number"
                       name="weight"
                       min="0.01"
+                      max={formulario.unidadPeso === "t" ? LIMITE_TONELADAS : LIMITE_TONELADAS * 1000}
                       step="any"
                       value={formulario.weight}
                       onChange={manejarCambio}
                       className={errores.weight ? "input-error" : ""}
                       placeholder={formulario.unidadPeso === "kg" ? "Ej: 46000" : "Ej: 46"}
-                      required
                     />
                     <span>{formulario.unidadPeso}</span>
                   </div>
@@ -535,6 +709,8 @@ function CrearCotizacion({ user, token, onLogout }) {
                       </div>
                     ))}
                   </div>
+
+                  {renderPrecioEstimado()}
 
                   {errores.weight && <span className="error">{errores.weight}</span>}
                 </div>
@@ -552,39 +728,56 @@ function CrearCotizacion({ user, token, onLogout }) {
                     placeholder="Ej: 50000"
                   />
 
-                  {formulario.valorCarga !== "" && !isNaN(Number(formulario.valorCarga)) && Number(formulario.valorCarga) > 0 && (
-                    <div style={{ marginTop: "0.75rem", padding: "0.5rem", backgroundColor: "#f8f9fa", borderRadius: "4px", border: "1px solid #e9ecef" }}>
-                      <label style={{ display: "block", fontSize: "0.85rem", color: "#495057", marginBottom: "0.3rem", fontWeight: "bold", textAlign: "left" }}>
-                        Tasa de Arancel Aduanero:
-                      </label>
-                      <div style={{ display: "flex", gap: "1.5rem" }}>
-                        <label style={{ fontWeight: "normal", cursor: "pointer", fontSize: "0.9rem", display: "flex", alignItems: "center", gap: "0.3rem" }}>
-                          <input
-                            type="radio"
-                            name="tasaArancel"
-                            value="6"
-                            checked={formulario.tasaArancel === "6"}
-                            onChange={manejarCambio}
-                          />
-                          6% (General)
+                  {formulario.tipoOperacion === "Importacion" &&
+                    formulario.valorCarga !== "" &&
+                    !isNaN(Number(formulario.valorCarga)) &&
+                    Number(formulario.valorCarga) > 0 && (
+                      <div style={{ marginTop: "0.75rem", padding: "0.5rem", backgroundColor: "#f8f9fa", borderRadius: "4px", border: "1px solid #e9ecef" }}>
+                        <label style={{ display: "block", fontSize: "0.85rem", color: "#495057", marginBottom: "0.3rem", fontWeight: "bold", textAlign: "left" }}>
+                          Tasa de Arancel Aduanero:
                         </label>
-                        <label style={{ fontWeight: "normal", cursor: "pointer", fontSize: "0.9rem", display: "flex", alignItems: "center", gap: "0.3rem" }}>
-                          <input
-                            type="radio"
-                            name="tasaArancel"
-                            value="0"
-                            checked={formulario.tasaArancel === "0"}
-                            onChange={manejarCambio}
-                          />
-                          0% (Exento)
-                        </label>
+                        <div style={{ display: "flex", gap: "1.5rem" }}>
+                          <label style={{ fontWeight: "normal", cursor: "pointer", fontSize: "0.9rem", display: "flex", alignItems: "center", gap: "0.3rem" }}>
+                            <input
+                              type="radio"
+                              name="tasaArancel"
+                              value="6"
+                              checked={formulario.tasaArancel === "6"}
+                              onChange={manejarCambio}
+                            />
+                            6% (General)
+                          </label>
+                          <label style={{ fontWeight: "normal", cursor: "pointer", fontSize: "0.9rem", display: "flex", alignItems: "center", gap: "0.3rem" }}>
+                            <input
+                              type="radio"
+                              name="tasaArancel"
+                              value="0"
+                              checked={formulario.tasaArancel === "0"}
+                              onChange={manejarCambio}
+                            />
+                            0% (Exento)
+                          </label>
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    )}
                 </div>
 
                 <div className="field">
-                  <label htmlFor="description" style={{ textAlign: "left" }}>Descripción <span>*</span></label>
+                  <label htmlFor="costosVarios" style={{ textAlign: "left" }}>Costos varios (Opcional)</label>
+                  <input
+                    id="costosVarios"
+                    type="number"
+                    name="costosVarios"
+                    min="0"
+                    step="any"
+                    value={formulario.costosVarios}
+                    onChange={manejarCambio}
+                    placeholder="Ej: 1500"
+                  />
+                </div>
+
+                <div className="field">
+                  <label htmlFor="description" style={{ textAlign: "left" }}>Descripción <span>(*)</span></label>
                   <textarea
                     id="description"
                     name="description"
@@ -594,37 +787,79 @@ function CrearCotizacion({ user, token, onLogout }) {
                     onChange={manejarCambio}
                     className={errores.description ? "input-error" : ""}
                     placeholder="Describe brevemente la carga (máximo 200 caracteres)."
-                    required
                   />
                   {errores.description && <span className="error">{errores.description}</span>}
                 </div>
+              </div>
+            )}
 
-                <div style={{ marginTop: "1rem", marginBottom: "1.5rem", padding: "0.75rem", backgroundColor: "#e7f5ff", borderRadius: "6px", border: "1px solid #74c0fc", textAlign: "center" }}>
-                  <span style={{ display: "block", fontSize: "0.85rem", color: "#1c7ed6", fontWeight: "bold", textTransform: "uppercase" }}>
-                    Precio Estimado del Envío:
-                  </span>
-                  <span style={{ fontSize: "1.2rem", fontWeight: "bold", color: "#212529" }}>
-                    ${Math.round(precioEstimado.min).toLocaleString()} USD — ${Math.round(precioEstimado.max).toLocaleString()} USD
-                  </span>
+            {/* PANTALLA 3: RESUMEN */}
+            {paso === 3 && (
+              <div className="form-step">
+                <h3 style={{ fontSize: "1.2rem", marginBottom: "0.5rem" }}>Resumen de la cotización</h3>
+                <p className="step-description">Revisa los detalles antes de enviar tu cotización.</p>
+
+                <div
+                  style={{
+                    backgroundColor: "#f8f9fa",
+                    border: "1px solid #dee2e6",
+                    borderRadius: "6px",
+                    padding: "1rem",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "0.65rem",
+                    textAlign: "left",
+                  }}
+                >
+                  <div>
+                    <strong>Tipo de operación:</strong> {formulario.tipoOperacion}
+                  </div>
+                  <div>
+                    <strong>Origen:</strong> {formulario.origin || "-"}
+                  </div>
+                  <div>
+                    <strong>Destino:</strong> {formulario.destination || "-"}
+                  </div>
+                  <div>
+                    <strong>N° de contenedores:</strong> {totalContenedores} ({contenedoresResumenTexto})
+                  </div>
+                  <div>
+                    <strong>Precio estimado del envío:</strong> {formatUSD(precioEstimado.min)} — {formatUSD(precioEstimado.max)}
+                  </div>
+                  <div>
+                    <strong>Valor de carga:</strong> {valorCargaMostrable}
+                  </div>
+                  <div>
+                    <strong>Costos varios:</strong> {costosVariosMostrable}
+                  </div>
+                  <div>
+                    <strong>Arancel:</strong> {textoArancel}
+                  </div>
+                  <div>
+                    <strong>IVA:</strong> {textoIva}
+                  </div>
+                  <div>
+                    <strong>Descripción:</strong> {formulario.description.trim() || "-"}
+                  </div>
                 </div>
               </div>
             )}
 
             {/* CONTENEDOR DE ACCIONES / BOTONES */}
             <div style={{ display: "flex", flexDirection: "column", gap: "12px", marginTop: "1.5rem" }}>
-              {paso === 1 ? (
-                <button 
-                  type="button" 
-                  className="button-primary-blue" 
-                  onClick={manejarContinuar} 
+              {paso < 3 ? (
+                <button
+                  type="button"
+                  className="button-primary-blue"
+                  onClick={manejarContinuar}
                   disabled={cargandoTarifas}
                 >
                   Continuar
                 </button>
               ) : (
-                <button 
-                  type="submit" 
-                  className="button-primary-blue" 
+                <button
+                  type="submit"
+                  className="button-primary-blue"
                   disabled={enviando}
                 >
                   {enviando ? "Enviando..." : "Finalizar"}
@@ -632,20 +867,20 @@ function CrearCotizacion({ user, token, onLogout }) {
               )}
 
               {paso > 1 && (
-                <button 
-                  type="button" 
-                  className="button-primary-blue" 
-                  onClick={manejarVolver} 
+                <button
+                  type="button"
+                  className="button-primary-blue"
+                  onClick={manejarVolver}
                   disabled={enviando}
-                  style={{ textDecoration: "none", textAlign: "center", width: "100%", boxSizing: "border-box", display: "block", border: "1px solid #fa8a0e" }}
+                  style={{ textDecoration: "none", textAlign: "center", width: "100%", boxSizing: "border-box", display: "block", border: "1px solid #004A92" }}
                 >
                   Volver
                 </button>
               )}
 
-              <Link 
-                to="/" 
-                className="button-back" 
+              <Link
+                to="/"
+                className="button-back"
                 style={{ textDecoration: "none", textAlign: "center", width: "100%", boxSizing: "border-box", display: "block" }}
               >
                 Volver al dashboard

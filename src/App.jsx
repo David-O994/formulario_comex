@@ -1,125 +1,277 @@
-import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
-import { useState } from "react";
+import {
+  BrowserRouter as Router,
+  Routes,
+  Route,
+  Navigate,
+  useNavigate,
+} from "react-router-dom";
+
+import {
+  useState,
+  useEffect,
+  useCallback,
+} from "react";
+
 import MainApp from "./MainApp";
 import Login from "./Login";
 import Register from "./Register";
 import CrearCotizacion from "./CrearCotizacion";
 import Cotizador from "./Cotizador";
 
-function App() {
-  const [token, setToken] = useState(localStorage.getItem("token") || null);
-  const [user, setUser] = useState(JSON.parse(localStorage.getItem("user")) || null);
+import {
+  apiFetch,
+  configurarManejoSesion,
+  resetearAlertaSesion,
+  marcarSesionInactiva,
+} from "./utils/apiFetch";
 
-  const handleLoginSuccess = (newToken, newUser) => {
-    setToken(newToken);
-    setUser(newUser);
-    localStorage.setItem("token", newToken);
-    localStorage.setItem("user", JSON.stringify(newUser));
-  };
+function AppContenido() {
+  const [user, setUser] = useState(null);
+  const [checkingSession, setCheckingSession] = useState(true);
 
-  const handleLogout = () => {
-    setToken(null);
+  const navigate = useNavigate();
+
+  const estaAutenticado = Boolean(user);
+
+  // Cerrar sesión centralizadamente.
+  const handleLogout = useCallback(async () => {
+    marcarSesionInactiva();
     setUser(null);
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-  };
+
+    try {
+      await fetch("http://localhost:3000/api/auth/logout", {
+        method: "POST",
+        credentials: "include",
+      });
+    } catch (error) {
+      console.error("Error al cerrar sesión:", error);
+    }
+
+    navigate("/login", { replace: true });
+  }, [navigate]);
+
+  // Login exitoso.
+  const handleLoginSuccess = useCallback((loggedUser) => {
+    setUser(loggedUser);
+    resetearAlertaSesion();
+    navigate("/", { replace: true });
+  }, [navigate]);
+
+  // Manejo centralizado de sesiones expiradas.
+  useEffect(() => {
+    configurarManejoSesion(() => {
+      marcarSesionInactiva();
+      setUser(null);
+
+      alert(
+        "Tu sesión ha expirado. Inicia sesión nuevamente."
+      );
+
+      navigate("/login", { replace: true });
+    });
+
+    return () => {
+      configurarManejoSesion(null);
+    };
+  }, [navigate]);
+
+  // Verificar sesión al iniciar o recargar la aplicación.
+  useEffect(() => {
+    let activo = true;
+
+    const verificarSesion = async () => {
+      try {
+        const res = await apiFetch(
+          "http://localhost:3000/api/auth/me"
+        );
+
+        if (!res.ok) {
+          if (activo) {
+            marcarSesionInactiva();
+            setUser(null);
+          }
+
+          return;
+        }
+
+        const data = await res.json();
+
+        if (activo && data?.user) {
+          setUser(data.user);
+          resetearAlertaSesion();
+        } else if (activo) {
+          marcarSesionInactiva();
+          setUser(null);
+        }
+
+      } catch (error) {
+        console.error("Error verificando sesión:", error);
+
+        if (activo) {
+          marcarSesionInactiva();
+          setUser(null);
+        }
+
+      } finally {
+        if (activo) {
+          setCheckingSession(false);
+        }
+      }
+    };
+
+    verificarSesion();
+
+    return () => {
+      activo = false;
+    };
+  }, []);
+
+  if (checkingSession) {
+    return (
+      <div style={{
+        padding: "2rem",
+        textAlign: "center"
+      }}>
+        Verificando sesión...
+      </div>
+    );
+  }
 
   return (
+    <Routes>
+      {/* Dashboard */}
+      <Route
+        path="/"
+        element={
+          <MainApp
+            user={user}
+            onLogout={handleLogout}
+          />
+        }
+      />
+
+      {/* Login */}
+      <Route
+        path="/login"
+        element={
+          !estaAutenticado ? (
+            <Login
+              onLoginSuccess={handleLoginSuccess}
+            />
+          ) : (
+            <Navigate to="/" replace />
+          )
+        }
+      />
+
+      {/* Cotizador Excel: solo administrador */}
+      <Route
+        path="/cotizador"
+        element={
+          user?.role === "admin" ? (
+            <Cotizador
+              user={user}
+              onLogout={handleLogout}
+            />
+          ) : (
+            <Navigate to="/" replace />
+          )
+        }
+      />
+
+      {/* Crear usuario: solo administrador */}
+      <Route
+        path="/admin/crear-usuario"
+        element={
+          user?.role === "admin" ? (
+            <Register
+              user={user}
+              onLogout={handleLogout}
+            />
+          ) : (
+            <Navigate to="/" replace />
+          )
+        }
+      />
+
+      {/* Historial global: solo administrador */}
+      <Route
+        path="/admin/historial"
+        element={
+          user?.role === "admin" ? (
+            <MainApp
+              user={user}
+              onLogout={handleLogout}
+              forcedView="historial"
+            />
+          ) : (
+            <Navigate to="/" replace />
+          )
+        }
+      />
+
+      {/* Mis cotizaciones */}
+      <Route
+        path="/mis-cotizaciones"
+        element={
+          user?.role === "usuario" ||
+          user?.role === "admin" ? (
+            <MainApp
+              user={user}
+              onLogout={handleLogout}
+              forcedView="mis-cotizaciones"
+            />
+          ) : (
+            <Navigate to="/" replace />
+          )
+        }
+      />
+
+      {/* Crear cotización */}
+      <Route
+        path="/cotizaciones/crear"
+        element={
+          user?.role === "usuario" ||
+          user?.role === "admin" ? (
+            <CrearCotizacion
+              user={user}
+              onLogout={handleLogout}
+            />
+          ) : (
+            <Navigate to="/" replace />
+          )
+        }
+      />
+
+      {/* Lista de usuarios */}
+      <Route
+        path="/admin/lista-usuarios"
+        element={
+          user?.role === "admin" ? (
+            <MainApp
+              user={user}
+              onLogout={handleLogout}
+              forcedView="lista-usuarios"
+            />
+          ) : (
+            <Navigate to="/" replace />
+          )
+        }
+      />
+
+      {/* Redirección por defecto */}
+      <Route
+        path="*"
+        element={<Navigate to="/" replace />}
+      />
+    </Routes>
+  );
+}
+
+function App() {
+  return (
     <Router>
-      <Routes>
-        {/* Ruta de Inicio / Dashboard */}
-        <Route 
-          path="/" 
-          element={<MainApp user={user} token={token} onLogout={handleLogout} />} 
-        />
-
-        {/* Ruta de Login */}
-        <Route 
-          path="/login" 
-          element={
-            !token ? (
-              <Login onLoginSuccess={handleLoginSuccess} />
-            ) : (
-              <Navigate to="/" />
-            )
-          } 
-        />
-
-        {/* Ruta de Excel / Cotizador (Protegida: Solo Admin) */}
-        <Route 
-          path="/cotizador" 
-          element={
-            user?.role === "admin" ? (
-              <Cotizador user={user} token={token} onLogout={handleLogout} />
-            ) : (
-              <Navigate to="/" />
-            )
-          } 
-        />
-
-        {/* Ruta de Crear Usuario (Solo Admin) */}
-        <Route 
-          path="/admin/crear-usuario" 
-          element={
-            user?.role === "admin" ? (
-              <Register user={user} token={token} onLogout={handleLogout} />
-            ) : (
-              <Navigate to="/" />
-            )
-          } 
-        />
-
-        {/* Ruta de Historial de Cotizaciones (Solo Admin) */}
-        <Route 
-          path="/admin/historial" 
-          element={
-            user?.role === "admin" ? (
-              <MainApp user={user} token={token} onLogout={handleLogout} forcedView="historial" />
-            ) : (
-              <Navigate to="/" />
-            )
-          } 
-        />
-
-        {/* Ruta de Mis Cotizaciones (Permite Usuario y Admin) */}
-        <Route 
-          path="/mis-cotizaciones" 
-          element={
-            user?.role === "usuario" || user?.role === "admin" ? (
-              <MainApp user={user} token={token} onLogout={handleLogout} forcedView="mis-cotizaciones" />
-            ) : (
-              <Navigate to="/" />
-            )
-          } 
-        />
-
-        {/* Ruta de Crear Cotización (Permite Usuario y Admin) */}
-        <Route 
-          path="/cotizaciones/crear" 
-          element={
-            user?.role === "usuario" || user?.role === "admin" ? (
-              <CrearCotizacion user={user} token={token} onLogout={handleLogout} />
-            ) : (
-              <Navigate to="/" />
-            )
-          } 
-        />
-
-        {/* Ruta de Listado de Usuarios (Solo Admin) */}
-        <Route 
-          path="/admin/lista-usuarios" 
-          element={
-            user?.role === "admin" ? (
-              <MainApp user={user} token={token} onLogout={handleLogout} forcedView="lista-usuarios" />
-            ) : (
-              <Navigate to="/" />
-            )
-          } 
-        />
-
-        {/* Redirección por defecto si escriben cualquier otra URL */}
-        <Route path="*" element={<Navigate to="/" />} />
-      </Routes>
+      <AppContenido />
     </Router>
   );
 }

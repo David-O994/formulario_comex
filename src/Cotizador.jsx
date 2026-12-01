@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { apiFetch } from './utils/apiFetch';
 
-export default function Cotizador({ user, token, onLogout }) {
+export default function Cotizador({ user, onLogout }) {
     const [file, setFile] = useState(null);
     const [tarifas, setTarifas] = useState([]);
     const [historialCopias, setHistorialCopias] = useState([]);
@@ -16,7 +17,8 @@ export default function Cotizador({ user, token, onLogout }) {
 
     const fetchTarifas = async () => {
         try {
-            const response = await fetch('/api/tarifa-cotizador');
+            const response = await apiFetch('/api/tarifa-cotizador');
+            if (response.status === 401) return;
             if (response.ok) {
                 const data = await response.json();
                 setTarifas(Array.isArray(data) ? data : []);
@@ -28,7 +30,8 @@ export default function Cotizador({ user, token, onLogout }) {
 
     const fetchHistorial = async () => {
         try {
-            const response = await fetch('/api/tarifa-cotizador/historial');
+            const response = await apiFetch('/api/tarifa-cotizador/historial');
+            if (response.status === 401) return;
             if (response.ok) {
                 const data = await response.json();
                 setHistorialCopias(Array.isArray(data) ? data : []);
@@ -78,13 +81,14 @@ export default function Cotizador({ user, token, onLogout }) {
         setResumenSubida(null);
 
         try {
-            const response = await fetch('/api/tarifa-cotizador/upload', {
+            const response = await apiFetch('/api/tarifa-cotizador/upload', {
                 method: 'POST',
-                headers: {
-                    Authorization: `Bearer ${token || localStorage.getItem("token")}`,
-                },
                 body: formData,
             });
+
+            if (response.status === 401) {
+                return;
+            }
 
             const resData = await response.json();
 
@@ -126,12 +130,13 @@ export default function Cotizador({ user, token, onLogout }) {
         setResumenSubida(null);
 
         try {
-            const response = await fetch(`/api/tarifa-cotizador/cargar/${copiaConfirmar.version}`, {
+            const response = await apiFetch(`/api/tarifa-cotizador/cargar/${copiaConfirmar.version}`, {
                 method: 'POST',
-                headers: {
-                    Authorization: `Bearer ${token || localStorage.getItem("token")}`,
-                },
             });
+
+            if (response.status === 401) {
+                return;
+            }
 
             const resData = await response.json();
 
@@ -197,7 +202,7 @@ export default function Cotizador({ user, token, onLogout }) {
     };
 
     const primerRegistro = tarifas.length > 0 ? tarifas[0] : null;
-    const estaAutenticado = Boolean(token && user);
+    const estaAutenticado = Boolean(user);
     const registrosModal = Array.isArray(copiaModal?.registros) ? copiaModal.registros : [];
 
     return (
