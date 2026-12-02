@@ -217,7 +217,7 @@ function Login({ onLoginSuccess }) {
             </div>
 
             {error && (
-              <p role="alert" style={{ color: "#dc2626", fontSize: "0.9rem", marginBottom: "1rem", textAlign: "center" }}>
+              <p role="alert" style={{ color: "#dc2626", fontSize: "0.9rem", fontWeight: "bold", marginBottom: "1rem", textAlign: "center" }}>
                 {error}
               </p>
             )}

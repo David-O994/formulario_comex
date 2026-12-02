@@ -1,6 +1,12 @@
 import mongoose from 'mongoose';
 
 const quotationSchema = new mongoose.Schema({
+    numeroReferencia: {
+        type: Number,
+        unique: true,
+        sparse: true,
+        index: true
+    },
     userId: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'User',
@@ -57,6 +63,10 @@ const quotationSchema = new mongoose.Schema({
         min: { type: Number, required: false },
         max: { type: Number, required: false }
     },
+    tasaArancel: {
+        type: Number,
+        required: false
+    },
     tasaDolar: {
         type: Number,
         required: false
@@ -67,7 +77,8 @@ const quotationSchema = new mongoose.Schema({
     },
     createdAt: {
         type: Date,
-        default: Date.now
+        default: Date.now,
+        index: true
     }
 });
 

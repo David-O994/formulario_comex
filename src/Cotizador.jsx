@@ -295,11 +295,11 @@ export default function Cotizador({ user, onLogout }) {
                     {/* ENCABEZADO CON FONDO NARANJA */}
                     <div className="form-card-header">
                         <h2>Módulo Cotizador</h2>
-                        <p className="step-description">Sube y gestiona las tarifas desde Excel hacia MongoDB y su historial de copias.</p>
+                        <p className="step-description">Sube la plantilla Excel para utilizar el formulario de cotizaciones.</p>
                     </div>
 
                     <div style={{ marginBottom: '2rem', border: '1px solid #e2e8f0', padding: '1.5rem', borderRadius: '8px', background: '#f8f9fa' }}>
-                        <h3 style={{ marginTop: 0, fontSize: '1.1rem', color: '#16213e' }}>Subir Excel</h3>
+                        <h3 style={{ marginTop: 0, fontSize: '1.1rem', color: '#fa8a0e' }}>Subir Excel</h3>
                         <form onSubmit={handleUpload} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                             <input
                                 ref={fileInputRef}
@@ -360,7 +360,7 @@ export default function Cotizador({ user, onLogout }) {
                         )}
                     </div>
 
-                    <h3 style={{ fontSize: '1.2rem', marginBottom: '1rem', color: '#16213e' }}>Plantilla Actual</h3>
+                    <h3 style={{ fontSize: '1.2rem', marginBottom: '1rem', color: '#fa8a0e' }}>Plantilla Actual</h3>
 
                     <div style={{ overflowX: 'auto', marginBottom: '1.5rem' }}>
                         <table className="custom-table" border="1" cellPadding="8" cellSpacing="0" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.9rem' }}>
@@ -383,14 +383,14 @@ export default function Cotizador({ user, onLogout }) {
                     </div>
 
                     {primerRegistro && (
-                        <div style={{ marginBottom: '1.5rem', fontSize: '0.9rem', color: '#555', borderTop: '1px solid #eee', paddingTop: '0.5rem' }}>
+                        <div style={{ marginBottom: '1.5rem', fontSize: '0.9rem', borderTop: '1px solid #eee', paddingTop: '0.5rem' }}>
                             <div><strong>Fecha de creación:</strong> {primerRegistro.createdAt ? new Date(primerRegistro.createdAt).toLocaleString() : '—'}</div>
                         </div>
                     )}
 
                     {/* HISTORIAL DE COPIAS GUARDADAS EN historialplantilla */}
                     <div style={{ marginTop: '2rem', borderTop: '2px solid #e2e8f0', paddingTop: '1.5rem' }}>
-                        <h3 style={{ fontSize: '1.2rem', marginBottom: '0.75rem', color: '#16213e' }}>
+                        <h3 style={{ fontSize: '1.2rem', marginBottom: '0.75rem', color: '#fa8a0e' }}>
                             Historial de Plantillas
                         </h3>
 
@@ -400,9 +400,9 @@ export default function Cotizador({ user, onLogout }) {
                                     <thead>
                                         <tr>
                                             <th>#</th>
-                                            <th>Archivo</th>
-                                            <th>Fecha</th>
-                                            <th>Detalles</th>
+                                            <th>Nombre del archivo</th>
+                                            <th>Fecha de creación</th>
+                                            <th>Resumen</th>
                                             <th>Acciones</th>
                                         </tr>
                                     </thead>
@@ -442,7 +442,7 @@ export default function Cotizador({ user, onLogout }) {
                                 </table>
                             </div>
                         ) : (
-                            <p style={{ color: '#64748b' }}>Aún no hay copias registradas en el historial.</p>
+                            <p style={{ color: '#000000' }}>Aún no hay copias registradas en el historial.</p>
                         )}
                     </div>
 

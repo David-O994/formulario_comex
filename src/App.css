@@ -99,7 +99,7 @@ textarea {
   flex-direction: column;
   align-items: center;
   gap: 7px;
-  color: #8992a3;
+  color: #000000;
 }
 
 .step span {
@@ -110,7 +110,7 @@ textarea {
   justify-content: center;
   border-radius: 50%;
   background: #e3e7ee;
-  color: #697386;
+  color: #000000;
   font-weight: 600;
 }
 
@@ -118,13 +118,13 @@ textarea {
 
 .step.active span,
 .step.completed span {
-  background: #2563eb;
+  background: #fa8a0e;
   color: white;
 }
 
 .step.active,
 .step.completed {
-  color: #2563eb;
+  color: #fa8a0e;
 }
 
 .step small {
@@ -143,7 +143,7 @@ textarea {
 
 .step-description {
   margin: 0 0 30px;
-  color: #697386;
+  color: #000000;
   font-size: 16px; /* +2px */
 }
 
@@ -154,9 +154,9 @@ textarea {
 .field > label {
   display: block;
   margin-bottom: 8px;
-  font-size: 16px; /* +2px (Pasó de 14px a 16px) */
+  font-size: 16px;
   font-weight: 600;
-  color: #30394d;
+  color: #000000;
 }
 
 .field > label span {
@@ -392,7 +392,8 @@ textarea {
 }
 
 .password-requirement-item {
-  color: #6c757d; 
+  color: #000000;
+  font-weight: bold;
   transition: color 0.2s ease;
 }
 

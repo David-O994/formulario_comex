@@ -66,8 +66,9 @@ html, body, #root {
 }
 
 .user-greeting {
-  color: #475569;
+  color: #000000;
   font-size: 0.9rem;
+  font-weight: bold;
 }
 
 .button-logout,

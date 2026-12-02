@@ -355,6 +355,11 @@ function CrearCotizacion({ user, onLogout }) {
         minDias: rutaSeleccionada.transito?.minDias || 0,
         maxDias: rutaSeleccionada.transito?.maxDias || 0,
       },
+      tasaArancel:
+        formulario.tipoOperacion === "Importacion" &&
+        (tieneValorCarga || tieneCostosVarios)
+          ? Number(formulario.tasaArancel)
+          : undefined,
     };
 
     try {
@@ -563,8 +568,8 @@ function CrearCotizacion({ user, onLogout }) {
             {/* PANTALLA 1: RUTA */}
             {paso === 1 && (
               <div className="form-step">
-                <h3 style={{ fontSize: "1.2rem", marginBottom: "0.5rem" }}>Información del envío</h3>
-                <p className="step-description">Indica desde dónde y hacia dónde quieres realizar tu envío.</p>
+                <h3 style={{ color: "#fa8a0e", fontSize: "1.2rem", marginBottom: "0.5rem" }}>Información del envío</h3>
+                <p className="step-description" style={{ color: "#000000"}}>Indica desde dónde y hacia dónde quieres realizar tu envío.</p>
 
                 {cargandoTarifas ? (
                   <p>Cargando rutas disponibles desde la base de datos...</p>
@@ -572,7 +577,7 @@ function CrearCotizacion({ user, onLogout }) {
                   <>
                     <div className="field">
                       <label htmlFor="tipoOperacion" style={{ textAlign: "left" }}>
-                        Tipo de operacion <span>(*)</span>
+                        Tipo de operación <span>(*)</span>
                       </label>
                       <select
                         id="tipoOperacion"
@@ -642,12 +647,12 @@ function CrearCotizacion({ user, onLogout }) {
             {/* PANTALLA 2: CARGA */}
             {paso === 2 && (
               <div className="form-step">
-                <h3 style={{ fontSize: "1.2rem", marginBottom: "0.5rem" }}>Información de la carga</h3>
+                <h3 style={{ color: "#fa8a0e", fontSize: "1.2rem", marginBottom: "0.5rem" }}>Información de la carga</h3>
                 <p className="step-description">Llena la información de tu envío.</p>
 
                 <div className="field">
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.25rem" }}>
-                    <label htmlFor="weight" style={{ margin: 0, textAlign: "left" }}>Peso <span>*</span></label>
+                    <label htmlFor="weight" style={{ color: "#000000", fontWeight: "bold", margin: 0, textAlign: "left" }}>Peso <span style={{ color: "#FF0000", fontWeight: "bold"}}>(*)</span></label>
 
                     <div style={{ display: "flex", background: "#e9ecef", borderRadius: "4px", padding: "2px" }}>
                       <button
@@ -700,7 +705,7 @@ function CrearCotizacion({ user, onLogout }) {
                   </div>
 
                   <div style={{ marginTop: "0.75rem", padding: "0.5rem", backgroundColor: "#f8f9fa", borderRadius: "4px", border: "1px solid #e9ecef" }}>
-                    <small style={{ display: "block", color: "#6c757d", marginBottom: "0.25rem", fontWeight: "bold" }}>
+                    <small style={{ display: "block", color: "#000000", marginBottom: "0.25rem", fontWeight: "bold" }}>
                       Contenedores sugeridos:
                     </small>
                     {contenedoresSugeridos.map((c, idx) => (
@@ -733,7 +738,7 @@ function CrearCotizacion({ user, onLogout }) {
                     !isNaN(Number(formulario.valorCarga)) &&
                     Number(formulario.valorCarga) > 0 && (
                       <div style={{ marginTop: "0.75rem", padding: "0.5rem", backgroundColor: "#f8f9fa", borderRadius: "4px", border: "1px solid #e9ecef" }}>
-                        <label style={{ display: "block", fontSize: "0.85rem", color: "#495057", marginBottom: "0.3rem", fontWeight: "bold", textAlign: "left" }}>
+                        <label style={{ display: "block", fontSize: "0.85rem", color: "#000000", marginBottom: "0.3rem", fontWeight: "bold", textAlign: "left" }}>
                           Tasa de Arancel Aduanero:
                         </label>
                         <div style={{ display: "flex", gap: "1.5rem" }}>
@@ -796,13 +801,13 @@ function CrearCotizacion({ user, onLogout }) {
             {/* PANTALLA 3: RESUMEN */}
             {paso === 3 && (
               <div className="form-step">
-                <h3 style={{ fontSize: "1.2rem", marginBottom: "0.5rem" }}>Resumen de la cotización</h3>
+                <h3 style={{ color: "#fa8a0e", fontSize: "1.2rem", marginBottom: "0.5rem" }}>Resumen de la cotización</h3>
                 <p className="step-description">Revisa los detalles antes de enviar tu cotización.</p>
 
                 <div
                   style={{
-                    backgroundColor: "#f8f9fa",
-                    border: "1px solid #dee2e6",
+                    backgroundColor: "#e2e8f0",
+                    border: "1px solid #fa8a0e",
                     borderRadius: "6px",
                     padding: "1rem",
                     display: "flex",

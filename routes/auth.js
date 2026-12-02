@@ -1,4 +1,3 @@
-
 import express from 'express';
 import User from '../models/User.js';
 import bcrypt from 'bcrypt';
@@ -11,6 +10,7 @@ const router = express.Router();
 
 const JWT_SECRET = process.env.JWT_SECRET;
 const COOKIE_NAME = 'session_token';
+const LIMITE_POR_PAGINA_DEFECTO = 50;
 
 const IDLE_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutos
 
@@ -19,6 +19,47 @@ if (!JWT_SECRET) {
 }
 
 const RUT_FORMATO_REGEX = /^\d{1,2}\.?\d{3}\.?\d{3}-[\dkK]$/;
+
+function escaparRegex(texto) {
+    return String(texto).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function construirFiltroUsuarios(queryParams = {}) {
+    const filtro = {};
+    const { rut, fechaDesde, fechaHasta } = queryParams;
+
+    if (rut !== undefined && String(rut).trim() !== '') {
+        const rutLimpio = String(rut).trim().toUpperCase().replace(/\./g, '');
+        const validacion = validarYNormalizarRut(String(rut).trim());
+
+        if (validacion.valido) {
+            filtro.rut = validacion.rutNormalizado;
+        } else {
+            filtro.rut = { $regex: escaparRegex(rutLimpio), $options: 'i' };
+        }
+    }
+
+    const rangoFecha = {};
+    if (fechaDesde && String(fechaDesde).trim() !== '') {
+        const desde = new Date(`${String(fechaDesde).trim()}T00:00:00.000`);
+        if (!Number.isNaN(desde.getTime())) {
+            rangoFecha.$gte = desde;
+        }
+    }
+
+    if (fechaHasta && String(fechaHasta).trim() !== '') {
+        const hasta = new Date(`${String(fechaHasta).trim()}T23:59:59.999`);
+        if (!Number.isNaN(hasta.getTime())) {
+            rangoFecha.$lte = hasta;
+        }
+    }
+
+    if (Object.keys(rangoFecha).length > 0) {
+        filtro.createdAt = rangoFecha;
+    }
+
+    return filtro;
+}
 
 // ============================================
 // VALIDACIÓN DE RUT
@@ -365,12 +406,40 @@ router.get(
     adminMiddleware,
     async (req, res) => {
         try {
-            const usuarios = await User.find({})
-                .select('-password')
-                .populate('creadoPor', 'username')
-                .sort({ createdAt: -1 });
+            const pageRaw = Number.parseInt(req.query.page, 10);
+            const limitRaw = Number.parseInt(req.query.limit, 10);
 
-            return res.json(usuarios);
+            const page = Number.isInteger(pageRaw) && pageRaw > 0 ? pageRaw : 1;
+            const limit =
+                Number.isInteger(limitRaw) && limitRaw > 0 && limitRaw <= 200
+                    ? limitRaw
+                    : LIMITE_POR_PAGINA_DEFECTO;
+
+            const filtro = construirFiltroUsuarios(req.query);
+            const skip = (page - 1) * limit;
+
+            const [items, total] = await Promise.all([
+                User.find(filtro)
+                    .select('-password')
+                    .populate('creadoPor', 'username')
+                    .sort({ createdAt: -1, _id: -1 })
+                    .skip(skip)
+                    .limit(limit)
+                    .lean(),
+                User.countDocuments(filtro)
+            ]);
+
+            const totalPages = Math.max(1, Math.ceil(total / limit));
+
+            return res.json({
+                items,
+                pagination: {
+                    page,
+                    limit,
+                    total,
+                    totalPages
+                }
+            });
 
         } catch (error) {
             console.error('Error al obtener la lista de usuarios:', error);

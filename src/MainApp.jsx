@@ -136,7 +136,7 @@ function MainApp({ user, token, onLogout, forcedView }) {
                     : "Bienvenido"}
                 </h1>
 
-                <p>
+                <p style={{color:"#000000"}}>
                   {esAdmin
                     ? "Administra los usuarios y consulta las cotizaciones."
                     : esUsuario
@@ -172,7 +172,7 @@ function MainApp({ user, token, onLogout, forcedView }) {
                     <Link to="/admin/crear-usuario" className="dashboard-card" style={{ textDecoration: "none" }}>
                       <span className="dashboard-card-icon">＋</span>
                       <h2>Crear usuario</h2>
-                      <p>Registra una nueva cuenta de usuario.</p>
+                      <p style={{color:"#000000"}}>Registra una nueva cuenta de usuario.</p>
                       <span className="dashboard-card-link">
                         Crear usuario →
                       </span>
@@ -181,7 +181,7 @@ function MainApp({ user, token, onLogout, forcedView }) {
                     <Link to="/cotizaciones/crear" className="dashboard-card" style={{ textDecoration: "none" }}>
                       <span className="dashboard-card-icon">＋</span>
                       <h2>Crear cotización</h2>
-                      <p>Completa los datos de tu próximo envío.</p>
+                      <p style={{color:"#000000"}}>Completa los datos de tu próximo envío.</p>
                       <span className="dashboard-card-link">
                         Crear cotización →
                       </span>
@@ -190,7 +190,7 @@ function MainApp({ user, token, onLogout, forcedView }) {
                     <Link to="/cotizador" className="dashboard-card" style={{ textDecoration: "none" }}>
                       <span className="dashboard-card-icon">📊</span>
                       <h2>Módulo Cotizador</h2>
-                      <p>Sube y gestiona las tarifas desde Excel.</p>
+                      <p style={{color:"#000000"}}>Sube y gestiona las tarifas desde Excel.</p>
                       <span className="dashboard-card-link">
                         Ir al cotizador →
                       </span>
@@ -200,7 +200,7 @@ function MainApp({ user, token, onLogout, forcedView }) {
                     <Link to="/admin/lista-usuarios" className="dashboard-card" style={{ textDecoration: "none" }}>
                       <span className="dashboard-card-icon">👥</span>
                       <h2>Listado de usuarios</h2>
-                      <p>Consulta los usuarios registrados en el sistema.</p>
+                      <p style={{color:"#000000"}}>Consulta los usuarios registrados en el sistema.</p>
                       <span className="dashboard-card-link">
                         Ver usuarios →
                       </span>
@@ -209,7 +209,7 @@ function MainApp({ user, token, onLogout, forcedView }) {
                     <Link to="/mis-cotizaciones" className="dashboard-card" style={{ textDecoration: "none" }}>
                       <span className="dashboard-card-icon">📋</span>
                       <h2>Mis cotizaciones</h2>
-                      <p>Revisa el historial de tus envíos realizados.</p>
+                      <p style={{color:"#000000"}}>Revisa el historial de tus envíos realizados.</p>
                       <span className="dashboard-card-link">
                         Ver mi historial →
                       </span>
@@ -218,7 +218,7 @@ function MainApp({ user, token, onLogout, forcedView }) {
                     <Link to="/admin/historial" className="dashboard-card" style={{ textDecoration: "none" }}>
                       <span className="dashboard-card-icon">▤</span>
                       <h2>Historial de cotizaciones</h2>
-                      <p>Consulta las cotizaciones disponibles.</p>
+                      <p style={{color:"#000000"}}>Consulta las cotizaciones disponibles.</p>
                       <span className="dashboard-card-link">
                         Ver historial →
                       </span>
@@ -231,7 +231,7 @@ function MainApp({ user, token, onLogout, forcedView }) {
                     <Link to="/cotizaciones/crear" className="dashboard-card" style={{ textDecoration: "none" }}>
                       <span className="dashboard-card-icon">＋</span>
                       <h2>Crear cotización</h2>
-                      <p>Completa los datos de tu próximo envío.</p>
+                      <p style={{color:"#000000"}}>Completa los datos de tu próximo envío.</p>
                       <span className="dashboard-card-link">
                         Crear cotización →
                       </span>
@@ -240,7 +240,7 @@ function MainApp({ user, token, onLogout, forcedView }) {
                     <Link to="/mis-cotizaciones" className="dashboard-card" style={{ textDecoration: "none" }}>
                       <span className="dashboard-card-icon">📋</span>
                       <h2>Mis cotizaciones</h2>
-                      <p>Revisa el historial de tus envíos realizados.</p>
+                      <p style={{color:"#000000"}}>Revisa el historial de tus envíos realizados.</p>
                       <span className="dashboard-card-link">
                         Ver mi historial →
                       </span>

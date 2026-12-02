@@ -1,4 +1,5 @@
 import express from 'express';
+import mongoose from 'mongoose';
 import Quotation from '../models/Quotation.js';
 import authMiddleware from '../middleware/authMiddleware.js';
 
@@ -6,6 +7,7 @@ const router = express.Router();
 
 const TIPOS_OPERACION_VALIDOS = ['Importacion', 'Exportacion'];
 const LIMITE_TONELADAS = 250000;
+const LIMITE_POR_PAGINA_DEFECTO = 50;
 
 // Autorizar exclusivamente al administrador.
 function adminMiddleware(req, res, next) {
@@ -41,6 +43,96 @@ async function obtenerValorDolar() {
     }
 }
 
+// Obtener siguiente número correlativo de cotización de forma atómica
+async function obtenerSiguienteReferencia() {
+    const countersCollection = mongoose.connection.collection('counters');
+    const resultado = await countersCollection.findOneAndUpdate(
+        { _id: 'cotizacion_referencia' },
+        { $inc: { seq: 1 } },
+        { upsert: true, returnDocument: 'after' }
+    );
+
+    const doc = resultado?.value ?? resultado;
+    return Number(doc?.seq || 1);
+}
+
+// Construir filtro de búsqueda por referencia y rango de fechas
+function construirFiltroCotizaciones(queryParams, baseFiltro = {}) {
+    const filtro = { ...baseFiltro };
+    const { referencia, fechaDesde, fechaHasta } = queryParams;
+
+    if (referencia !== undefined && String(referencia).trim() !== '') {
+        const numRef = Number(String(referencia).trim());
+        if (Number.isInteger(numRef) && numRef > 0) {
+            filtro.numeroReferencia = numRef;
+        } else {
+            // Si ingresan una referencia inválida/inexistente, forzamos resultado vacío
+            filtro.numeroReferencia = -1;
+        }
+    }
+
+    const rangoFecha = {};
+    if (fechaDesde && String(fechaDesde).trim() !== '') {
+        const desde = new Date(`${String(fechaDesde).trim()}T00:00:00.000`);
+        if (!Number.isNaN(desde.getTime())) {
+            rangoFecha.$gte = desde;
+        }
+    }
+
+    if (fechaHasta && String(fechaHasta).trim() !== '') {
+        const hasta = new Date(`${String(fechaHasta).trim()}T23:59:59.999`);
+        if (!Number.isNaN(hasta.getTime())) {
+            rangoFecha.$lte = hasta;
+        }
+    }
+
+    if (Object.keys(rangoFecha).length > 0) {
+        filtro.createdAt = rangoFecha;
+    }
+
+    return filtro;
+}
+
+async function consultarCotizacionesPaginadas(req, baseFiltro = {}, conUsuario = false) {
+    const pageRaw = Number.parseInt(req.query.page, 10);
+    const limitRaw = Number.parseInt(req.query.limit, 10);
+
+    const page = Number.isInteger(pageRaw) && pageRaw > 0 ? pageRaw : 1;
+    const limit =
+        Number.isInteger(limitRaw) && limitRaw > 0 && limitRaw <= 200
+            ? limitRaw
+            : LIMITE_POR_PAGINA_DEFECTO;
+
+    const filtro = construirFiltroCotizaciones(req.query, baseFiltro);
+    const skip = (page - 1) * limit;
+
+    let consulta = Quotation.find(filtro)
+        .sort({ createdAt: -1, _id: -1 })
+        .skip(skip)
+        .limit(limit);
+
+    if (conUsuario) {
+        consulta = consulta.populate('userId', 'username');
+    }
+
+    const [items, total] = await Promise.all([
+        consulta.lean(),
+        Quotation.countDocuments(filtro)
+    ]);
+
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+
+    return {
+        items,
+        pagination: {
+            page,
+            limit,
+            total,
+            totalPages
+        }
+    };
+}
+
 // Crear cotización: requiere autenticación.
 router.post('/', authMiddleware, async (req, res) => {
     try {
@@ -55,6 +147,7 @@ router.post('/', authMiddleware, async (req, res) => {
             contenedores,
             tarifas,
             transito,
+            tasaArancel,
             precio
         } = req.body;
 
@@ -102,6 +195,12 @@ router.post('/', authMiddleware, async (req, res) => {
             Number.isFinite(Number(costosVarios)) &&
             Number(costosVarios) >= 0;
 
+        const tieneTasaArancel =
+            tasaArancel !== undefined &&
+            tasaArancel !== '' &&
+            tasaArancel !== null &&
+            Number.isFinite(Number(tasaArancel));
+
         const tienePrecioUsd =
             precio &&
             typeof precio.min === 'number' &&
@@ -109,8 +208,8 @@ router.post('/', authMiddleware, async (req, res) => {
             Number.isFinite(precio.min) &&
             Number.isFinite(precio.max);
 
-        // Obtener la tasa de cambio actual USD -> CLP desde mindicador.cl.
         const tasaDolar = await obtenerValorDolar();
+        const numeroReferencia = await obtenerSiguienteReferencia();
 
         let precioCLPFinal = undefined;
 
@@ -122,6 +221,7 @@ router.post('/', authMiddleware, async (req, res) => {
         }
 
         const quotation = new Quotation({
+            numeroReferencia,
             userId: req.user.userId,
             tipoOperacion: operacionNormalizada,
             origen: origen.trim(),
@@ -129,6 +229,7 @@ router.post('/', authMiddleware, async (req, res) => {
             weight: pesoToneladas,
             valorCarga: tieneValorCarga ? Number(valorCarga) : undefined,
             costosVarios: tieneCostosVarios ? Number(costosVarios) : undefined,
+            tasaArancel: tieneTasaArancel ? Number(tasaArancel) : undefined,
             precio: tienePrecioUsd
                 ? {
                     min: Number(precio.min),
@@ -152,7 +253,7 @@ router.post('/', authMiddleware, async (req, res) => {
         await quotation.save();
 
         return res.status(201).json({
-            message: 'Cotización creada correctamente',
+            message: `Cotización #${numeroReferencia} creada correctamente`,
             quotation
         });
     } catch (error) {
@@ -171,11 +272,8 @@ router.get(
     adminMiddleware,
     async (req, res) => {
         try {
-            const quotations = await Quotation.find({})
-                .populate('userId', 'username')
-                .sort({ createdAt: -1 });
-
-            return res.json(quotations);
+            const resultado = await consultarCotizacionesPaginadas(req, {}, true);
+            return res.json(resultado);
         } catch (error) {
             console.error('Error al obtener el historial global:', error);
 
@@ -189,11 +287,12 @@ router.get(
 // Listar únicamente las cotizaciones del usuario autenticado.
 router.get('/mis-cotizaciones', authMiddleware, async (req, res) => {
     try {
-        const quotations = await Quotation.find({
-            userId: req.user.userId
-        }).sort({ createdAt: -1 });
-
-        return res.json(quotations);
+        const resultado = await consultarCotizacionesPaginadas(
+            req,
+            { userId: req.user.userId },
+            false
+        );
+        return res.json(resultado);
     } catch (error) {
         console.error('Error al obtener cotizaciones del usuario:', error);
 
@@ -205,11 +304,12 @@ router.get('/mis-cotizaciones', authMiddleware, async (req, res) => {
 
 router.get('/', authMiddleware, async (req, res) => {
     try {
-        const quotations = await Quotation.find({
-            userId: req.user.userId
-        }).sort({ createdAt: -1 });
-
-        return res.json(quotations);
+        const resultado = await consultarCotizacionesPaginadas(
+            req,
+            { userId: req.user.userId },
+            false
+        );
+        return res.json(resultado);
     } catch (error) {
         console.error('Error al obtener cotizaciones:', error);
 

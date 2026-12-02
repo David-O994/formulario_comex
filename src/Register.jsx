@@ -412,7 +412,7 @@ function Register({ user, onLogout }) {
                   gap: "1.5rem",
                 }}
               >
-                <label style={{ fontWeight: "normal", cursor: "pointer", fontSize: "0.9rem", display: "flex", alignItems: "center", gap: "0.3rem", margin: 0 }}>
+                <label style={{ fontWeight: "bold", cursor: "pointer", fontSize: "0.9rem", display: "flex", alignItems: "center", gap: "0.3rem", margin: 0 }}>
                   <input
                     type="radio"
                     name="role"
@@ -425,7 +425,7 @@ function Register({ user, onLogout }) {
                   />
                   Usuario
                 </label>
-                <label style={{ fontWeight: "normal", cursor: "pointer", fontSize: "0.9rem", display: "flex", alignItems: "center", gap: "0.3rem", margin: 0 }}>
+                <label style={{ fontWeight: "bold", cursor: "pointer", fontSize: "0.9rem", display: "flex", alignItems: "center", gap: "0.3rem", margin: 0 }}>
                   <input
                     type="radio"
                     name="role"
