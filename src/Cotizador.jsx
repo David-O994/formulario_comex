@@ -421,6 +421,7 @@ export default function Cotizador({ user, onLogout }) {
                                                 <td>
                                                     <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
                                                         <button
+                                                            class="button-logout"
                                                             type="button"
                                                             onClick={() => setCopiaModal(copia)}
                                                             style={{ cursor: 'pointer', padding: '0.3rem 0.65rem' }}
@@ -428,6 +429,7 @@ export default function Cotizador({ user, onLogout }) {
                                                             Ver
                                                         </button>
                                                         <button
+                                                            class="button-logout"
                                                             type="button"
                                                             onClick={() => setCopiaConfirmar(copia)}
                                                             style={{ cursor: 'pointer', padding: '0.3rem 0.65rem' }}
