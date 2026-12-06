@@ -20,20 +20,20 @@ function adminMiddleware(req, res, next) {
     next();
 }
 
-// Función auxiliar para obtener el valor actual del dólar desde mindicador.cl
+// Función auxiliar para obtener el valor actual del dólar desde DolarAPI
 async function obtenerValorDolar() {
     try {
-        const respuesta = await fetch('https://mindicador.cl/api/dolar');
+        const respuesta = await fetch('https://cl.dolarapi.com/v1/cotizaciones/usd');
 
         if (!respuesta.ok) {
-            throw new Error('No se pudo conectar con mindicador.cl');
+            throw new Error('No se pudo conectar con DolarAPI');
         }
 
         const data = await respuesta.json();
+        const valorVenta = Number(data?.venta);
 
-        // mindicador.cl retorna un arreglo 'serie' donde el primer elemento [0] es el valor más reciente.
-        if (data && data.serie && data.serie.length > 0) {
-            return Number(data.serie[0].valor);
+        if (Number.isFinite(valorVenta) && valorVenta > 0) {
+            return valorVenta;
         }
 
         return null;

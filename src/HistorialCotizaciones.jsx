@@ -759,7 +759,7 @@ function HistorialCotizaciones({ user, forcedView }) {
                               : "—"}
                         </td>
                         <td>{formatearNumeroPunto(q.weight)}</td>
-                        <td>{q.contenedores ?? "—"}</td>
+                        <td>{formatearNumeroPunto(q.contenedores) ?? "—"}</td>
                         {esHistorialGlobalAdmin && <td>{q.userId?.username ?? "—"}</td>}
                         <td>
                           <button
