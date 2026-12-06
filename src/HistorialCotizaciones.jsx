@@ -11,6 +11,13 @@ const formatearMilesPunto = (valor) => {
   return `$${num.toLocaleString("es-CL")}`;
 };
 
+const formatearNumeroPunto = (valor) => {
+  if (valor === undefined || valor === null || valor === "") return "—";
+  const num = Number(valor);
+  if (!Number.isFinite(num)) return "—";
+  return num.toLocaleString("es-CL");
+};
+
 const formatearDescripcion = (texto = "") => {
   const limpio = String(texto ?? "");
   if (!limpio) return "—";
@@ -68,7 +75,7 @@ function HistorialCotizaciones({ user, forcedView }) {
       const pageWidth = pdf.internal.pageSize.getWidth();
       const pageHeight = pdf.internal.pageSize.getHeight();
       const marginX = 14;
-      const maxTextWidth = pageWidth - marginX * 2 - 8;
+      const contentWidth = pageWidth - marginX * 2;
 
       const ahora = new Date();
       const fechaInforme = ahora.toLocaleString("es-CL", {
@@ -83,138 +90,221 @@ function HistorialCotizaciones({ user, forcedView }) {
 
       const incluirUsuario = esHistorialGlobalAdmin;
       const nombreUsuario =
-        cotizacion.userId?.username ||
+        (typeof cotizacion.userId === "object" && cotizacion.userId?.username) ||
         (!incluirUsuario ? user?.username : null) ||
-        "usuario";
+        (typeof cotizacion.userId === "string" || typeof cotizacion.userId === "number"
+          ? String(cotizacion.userId)
+          : "usuario");
 
-      const esImportacion = cotizacion.tipoOperacion === "Importacion";
-      const baseCarga =
-        (Number(cotizacion.valorCarga) > 0 ? Number(cotizacion.valorCarga) : 0) +
-        (Number(cotizacion.costosVarios) > 0 ? Number(cotizacion.costosVarios) : 0);
-      const aplicaTributos = esImportacion && baseCarga > 0;
+      const numeroReferenciaTexto =
+        cotizacion.numeroReferencia !== undefined && cotizacion.numeroReferencia !== null
+          ? String(cotizacion.numeroReferencia)
+          : "—";
 
-      const textoArancel = aplicaTributos
-        ? cotizacion.tasaArancel === 0
-          ? "0%"
-          : "6%"
-        : "No aplica";
+      const fechaCreacionTexto = cotizacion.createdAt
+        ? new Date(cotizacion.createdAt).toLocaleString("es-CL")
+        : "—";
 
-      const textoIva = aplicaTributos ? "19%" : "No aplica";
+      const tipoOperacionTexto = cotizacion.tipoOperacion ?? "—";
+      const origenTexto = cotizacion.origen ?? "—";
+      const destinoTexto = cotizacion.destino ?? "—";
+      const pesoTexto =
+        cotizacion.weight !== undefined && cotizacion.weight !== null
+          ? formatearNumeroPunto(cotizacion.weight)
+          : "—";
+      const contenedoresTexto =
+        cotizacion.contenedores !== undefined && cotizacion.contenedores !== null
+          ? formatearNumeroPunto(cotizacion.contenedores)
+          : "—";
+      const transitoTexto = cotizacion.transito
+        ? `${cotizacion.transito.minDias ?? "—"} - ${cotizacion.transito.maxDias ?? "—"}`
+        : "—";
 
-      const textoTarifa = cotizacion.tarifas
+      const tarifaTexto = cotizacion.tarifas
         ? `${formatearMilesPunto(cotizacion.tarifas.min)} - ${formatearMilesPunto(cotizacion.tarifas.max)}`
-        : cotizacion.cost !== undefined && cotizacion.cost !== null
-          ? formatearMilesPunto(cotizacion.cost)
-          : "—";
-
-      const textoTransito = cotizacion.transito
-        ? `${cotizacion.transito.minDias} - ${cotizacion.transito.maxDias} días`
-        : cotizacion.days !== undefined
-          ? `${cotizacion.days} días`
-          : "—";
-
-      const textoTasaDolar =
+        : "—";
+      const valorCargaTexto = formatearMilesPunto(cotizacion.valorCarga);
+      const costosVariosTexto = formatearMilesPunto(cotizacion.costosVarios);
+      const tasaDolarTexto =
         cotizacion.tasaDolar !== undefined && cotizacion.tasaDolar !== null
-          ? formatearMilesPunto(cotizacion.tasaDolar)
+          ? formatearNumeroPunto(cotizacion.tasaDolar)
           : "—";
 
-      const textoPrecioFinal =
-        cotizacion.precioCLP?.min !== undefined && cotizacion.precioCLP?.max !== undefined
-          ? `${formatearMilesPunto(Math.round(cotizacion.precioCLP.min))} - ${formatearMilesPunto(Math.round(cotizacion.precioCLP.max))} CLP`
-          : cotizacion.precio?.min !== undefined && cotizacion.precio?.max !== undefined
-            ? `${formatearMilesPunto(Math.round(cotizacion.precio.min))} - ${formatearMilesPunto(Math.round(cotizacion.precio.max))} USD`
-            : "—";
+      const obtenerPrecioFinalTexto = () => {
+        const esExportacion = cotizacion.tipoOperacion === "Exportacion";
+        const valorCargaNum =
+          cotizacion.valorCarga !== undefined &&
+          cotizacion.valorCarga !== null &&
+          cotizacion.valorCarga !== "" &&
+          Number.isFinite(Number(cotizacion.valorCarga))
+            ? Number(cotizacion.valorCarga)
+            : 0;
+        const costosVariosNum =
+          cotizacion.costosVarios !== undefined &&
+          cotizacion.costosVarios !== null &&
+          cotizacion.costosVarios !== "" &&
+          Number.isFinite(Number(cotizacion.costosVarios))
+            ? Number(cotizacion.costosVarios)
+            : 0;
+        const extraExportacion = valorCargaNum + costosVariosNum;
 
-      const secciones = [
-        {
-          titulo: "Creación",
-          items: [
-            {
-              label: "ID",
-              value: cotizacion.numeroReferencia ?? "-",
-            },
-            {
-              label: "Fecha de creación",
-              value: cotizacion.createdAt
-                ? new Date(cotizacion.createdAt).toLocaleString("es-CL")
-                : "—",
-            },
-            {
-              label: "Creada por",
-              value: nombreUsuario,
-            },
-          ],
-        },
-        {
-          titulo: "Ruta",
-          items: [
-            {
-              label: "Tipo",
-              value: cotizacion.tipoOperacion ?? "—",
-            },
-            {
-              label: "Origen",
-              value: cotizacion.origen ?? "—",
-            },
-            {
-              label: "Destino",
-              value: cotizacion.destino ?? "—",
-            },
-            {
-              label: "Tarifa",
-              value: textoTarifa,
-            },
-            {
-              label: "Días en tránsito",
-              value: textoTransito,
-            },
-          ],
-        },
-        {
-          titulo: "Parámetros",
-          items: [
-            {
-              label: "Peso",
-              value: cotizacion.weight !== undefined ? `${cotizacion.weight} toneladas` : "—",
-            },
-            {
-              label: "N° de contenedores",
-              value: cotizacion.contenedores !== undefined ? String(cotizacion.contenedores) : "—",
-            },
-            {
-              label: "Valor de la carga",
-              value: formatearMilesPunto(cotizacion.valorCarga),
-            },
-            {
-              label: "Costos varios",
-              value: formatearMilesPunto(cotizacion.costosVarios),
-            },
-            {
-              label: "Descripción",
-              value: cotizacion.description ?? "—",
-            },
-            {
-              label: "Arancel",
-              value: textoArancel,
-            },
-            {
-              label: "IVA",
-              value: textoIva,
-            },
-            {
-              label: "Tasa del dólar",
-              value: textoTasaDolar,
-            },
-            {
-              label: "Precio final",
-              value: textoPrecioFinal,
-            },
-          ],
-        },
-      ];
+        if (esExportacion) {
+          let minBase = null;
+          let maxBase = null;
+
+          if (
+            cotizacion.tarifas?.min !== undefined &&
+            cotizacion.tarifas?.max !== undefined &&
+            cotizacion.tarifas?.min !== null &&
+            cotizacion.tarifas?.max !== null &&
+            Number.isFinite(Number(cotizacion.tarifas.min)) &&
+            Number.isFinite(Number(cotizacion.tarifas.max))
+          ) {
+            minBase = Number(cotizacion.tarifas.min);
+            maxBase = Number(cotizacion.tarifas.max);
+          } else if (
+            cotizacion.cost !== undefined &&
+            cotizacion.cost !== null &&
+            cotizacion.cost !== "" &&
+            Number.isFinite(Number(cotizacion.cost))
+          ) {
+            minBase = Number(cotizacion.cost);
+            maxBase = Number(cotizacion.cost);
+          }
+
+          if (minBase !== null && maxBase !== null) {
+            const totalMin = minBase + extraExportacion;
+            const totalMax = maxBase + extraExportacion;
+            const tasaNum =
+              cotizacion.tasaDolar !== undefined &&
+              cotizacion.tasaDolar !== null &&
+              Number.isFinite(Number(cotizacion.tasaDolar)) &&
+              Number(cotizacion.tasaDolar) > 0
+                ? Number(cotizacion.tasaDolar)
+                : null;
+
+            if (tasaNum) {
+              const minCLP = Math.round(totalMin * tasaNum);
+              const maxCLP = Math.round(totalMax * tasaNum);
+              return minCLP === maxCLP
+                ? formatearMilesPunto(minCLP)
+                : `${formatearMilesPunto(minCLP)} - ${formatearMilesPunto(maxCLP)}`;
+            }
+
+            const minRedondeado = Math.round(totalMin);
+            const maxRedondeado = Math.round(totalMax);
+            return minRedondeado === maxRedondeado
+              ? `${formatearMilesPunto(minRedondeado)} USD`
+              : `${formatearMilesPunto(minRedondeado)} - ${formatearMilesPunto(maxRedondeado)} USD`;
+          }
+        }
+
+        if (
+          cotizacion.precioCLP?.min !== undefined &&
+          cotizacion.precioCLP?.max !== undefined &&
+          cotizacion.precioCLP?.min !== null &&
+          cotizacion.precioCLP?.max !== null
+        ) {
+          const minCLP = Math.round(Number(cotizacion.precioCLP.min));
+          const maxCLP = Math.round(Number(cotizacion.precioCLP.max));
+          return minCLP === maxCLP
+            ? formatearMilesPunto(minCLP)
+            : `${formatearMilesPunto(minCLP)} - ${formatearMilesPunto(maxCLP)}`;
+        }
+
+        if (
+          cotizacion.precio?.min !== undefined &&
+          cotizacion.precio?.max !== undefined &&
+          cotizacion.precio?.min !== null &&
+          cotizacion.precio?.max !== null
+        ) {
+          const minUSD = Math.round(Number(cotizacion.precio.min));
+          const maxUSD = Math.round(Number(cotizacion.precio.max));
+          return minUSD === maxUSD
+            ? `${formatearMilesPunto(minUSD)} USD`
+            : `${formatearMilesPunto(minUSD)} - ${formatearMilesPunto(maxUSD)} USD`;
+        }
+
+        return "—";
+      };
+
+      const precioCLPTexto = obtenerPrecioFinalTexto();
+
+      const ensureSpace = (neededHeight, currentY) => {
+        if (currentY + neededHeight > pageHeight - 16) {
+          pdf.addPage();
+          return 16;
+        }
+        return currentY;
+      };
+
+      const drawSectionTitle = (title, currentY) => {
+        const y = ensureSpace(12, currentY);
+        pdf.setFont("helvetica", "bold");
+        pdf.setFontSize(13);
+        pdf.setTextColor(0, 0, 0);
+        pdf.text(title, marginX, y);
+        return y + 6;
+      };
+
+      const drawSimpleTable = (headers, rowValues, currentY) => {
+        const colWidth = contentWidth / headers.length;
+        const pad = 2;
+        const innerWidth = Math.max(4, colWidth - pad * 2);
+
+        pdf.setFontSize(8.5);
+        const headerLines = headers.map((h) => pdf.splitTextToSize(String(h), innerWidth));
+        const maxHeaderLines = Math.max(1, ...headerLines.map((l) => l.length));
+        const headerHeight = maxHeaderLines * 4.2 + 3.5;
+
+        const bodyLines = rowValues.map((v) => pdf.splitTextToSize(String(v), innerWidth));
+        const maxBodyLines = Math.max(1, ...bodyLines.map((l) => l.length));
+        const bodyHeight = maxBodyLines * 4.4 + 4;
+
+        let y = ensureSpace(headerHeight + bodyHeight + 4, currentY);
+
+        // Encabezado de tabla (#004A92, letra #FFFFFF, centrado)
+        pdf.setFillColor(0, 74, 146);
+        pdf.setDrawColor(203, 213, 225);
+        pdf.rect(marginX, y, contentWidth, headerHeight, "FD");
+
+        headers.forEach((_, idx) => {
+          const cellX = marginX + idx * colWidth;
+          const centerX = cellX + colWidth / 2;
+          if (idx > 0) {
+            pdf.line(cellX, y, cellX, y + headerHeight);
+          }
+          pdf.setFont("helvetica", "bold");
+          pdf.setTextColor(255, 255, 255);
+          headerLines[idx].forEach((line, lineIdx) => {
+            pdf.text(line, centerX, y + 3.5 + lineIdx * 4.2, { align: "center" });
+          });
+        });
+
+        y += headerHeight;
+
+        // Fila de datos (#E2E8F0, alineado a la izquierda)
+        pdf.setFillColor(226, 232, 240);
+        pdf.rect(marginX, y, contentWidth, bodyHeight, "FD");
+
+        rowValues.forEach((_, idx) => {
+          const cellX = marginX + idx * colWidth;
+          if (idx > 0) {
+            pdf.line(cellX, y, cellX, y + bodyHeight);
+          }
+          pdf.setFont("helvetica", "normal");
+          pdf.setTextColor(0, 0, 0);
+          bodyLines[idx].forEach((line, lineIdx) => {
+            pdf.text(line, cellX + pad, y + 3.8 + lineIdx * 4.4, { align: "left" });
+          });
+        });
+
+        return y + bodyHeight + 7;
+      };
 
       let cursorY = 14;
 
+      // Logo Cintac
       try {
         const logo = await cargarImagen("/cintac_logo.png");
         const anchoLogo = 34;
@@ -229,72 +319,143 @@ function HistorialCotizaciones({ user, forcedView }) {
         console.warn("No se pudo cargar el logo para el PDF:", imgError);
       }
 
+      // Encabezado principal estilo <h1>
+      cursorY = ensureSpace(16, cursorY);
       pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(16);
+      pdf.setFontSize(20);
       pdf.setTextColor(0, 0, 0);
-      pdf.text("Informe de cotización", marginX, cursorY);
+      pdf.text("INFORME DE COTIZACION", marginX, cursorY);
 
       cursorY += 6;
+      pdf.setFontSize(9.5);
+      pdf.setTextColor(0, 0, 0);
+      const etiquetaGenerado = "Generado: ";
+      pdf.setFont("helvetica", "bold");
+      pdf.text(etiquetaGenerado, marginX, cursorY);
       pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(9);
-      pdf.text(`Generado: ${fechaInforme}`, marginX, cursorY);
+      pdf.text(fechaInforme, marginX + pdf.getTextWidth(etiquetaGenerado), cursorY);
 
       cursorY += 9;
 
-      secciones.forEach((seccion, idxSeccion) => {
-        if (cursorY + 12 > pageHeight - 16) {
-          pdf.addPage();
-          cursorY = 16;
-        }
+      // Metadatos superiores (2 filas x 2 columnas)
+      const colLeftX = marginX;
+      const colRightX = marginX + contentWidth / 2;
+      const halfWidth = contentWidth / 2 - 4;
 
-        if (idxSeccion > 0) {
-          cursorY += 3;
-        }
+      const drawMetaPair = (leftLabel, leftVal, rightLabel, rightVal, currentY) => {
+        pdf.setFontSize(8.5);
+        const leftValLines = pdf.splitTextToSize(String(leftVal), halfWidth);
+        const rightValLines = pdf.splitTextToSize(String(rightVal), halfWidth);
+        const blockHeight = 5 + Math.max(leftValLines.length, rightValLines.length) * 4.6 + 4;
 
-        // Mismo estilo de título que "Informe de cotización"
+        const y = ensureSpace(blockHeight, currentY);
+
         pdf.setFont("helvetica", "bold");
-        pdf.setFontSize(16);
         pdf.setTextColor(0, 0, 0);
-        pdf.text(seccion.titulo, marginX, cursorY);
+        pdf.text(leftLabel, colLeftX, y);
+        pdf.text(rightLabel, colRightX, y);
 
-        cursorY += 7;
+        pdf.setFont("helvetica", "normal");
+        pdf.setTextColor(0, 0, 0);
         pdf.setFontSize(10);
-
-        seccion.items.forEach((item, index) => {
-          const prefijo = `${index + 1}. ${item.label}: `;
-          const textoCompleto = `${prefijo}${item.value}`;
-          const lineas = pdf.splitTextToSize(textoCompleto, maxTextWidth);
-          const alturaBloque = lineas.length * 5.2 + 2.2;
-
-          if (cursorY + alturaBloque > pageHeight - 16) {
-            pdf.addPage();
-            cursorY = 16;
-          }
-
-          pdf.setFont("helvetica", "bold");
-          pdf.text(prefijo, marginX, cursorY);
-
-          const anchoPrefijo = pdf.getTextWidth(prefijo);
-          const restoValor = String(item.value);
-
-          if (marginX + anchoPrefijo + pdf.getTextWidth(restoValor) <= pageWidth - marginX) {
-            pdf.setFont("helvetica", "normal");
-            pdf.text(restoValor, marginX + anchoPrefijo, cursorY);
-            cursorY += 6.2;
-          } else {
-            pdf.setFont("helvetica", "normal");
-            const lineasValor = pdf.splitTextToSize(restoValor, maxTextWidth);
-            lineasValor.forEach((linea, idxLinea) => {
-              if (cursorY > pageHeight - 16) {
-                pdf.addPage();
-                cursorY = 16;
-              }
-              pdf.text(linea, idxLinea === 0 ? marginX + anchoPrefijo : marginX + 4, cursorY);
-              cursorY += 5.4;
-            });
-            cursorY += 1.2;
-          }
+        leftValLines.forEach((line, i) => {
+          pdf.text(line, colLeftX, y + 5 + i * 4.6);
         });
+        rightValLines.forEach((line, i) => {
+          pdf.text(line, colRightX, y + 5 + i * 4.6);
+        });
+
+        return y + blockHeight;
+      };
+
+      cursorY = drawMetaPair(
+        "ID DE COTIZACIÓN",
+        numeroReferenciaTexto,
+        "FECHA DE CREACIÓN",
+        fechaCreacionTexto,
+        cursorY
+      );
+
+      cursorY = drawMetaPair(
+        "CREADO POR",
+        nombreUsuario,
+        "TIPO DE OPERACIÓN",
+        tipoOperacionTexto,
+        cursorY
+      );
+
+      cursorY += 2;
+
+      // 1. Información de transporte
+      cursorY = drawSectionTitle("1. Información de transporte", cursorY);
+      cursorY = drawSimpleTable(
+        ["Origen", "Destino", "Peso (t)", "Contenedores", "Tránsito Estimado"],
+        [origenTexto, destinoTexto, pesoTexto, contenedoresTexto, `${transitoTexto} días`],
+        cursorY
+      );
+
+      // 2. Tarifas y costos
+      cursorY = drawSectionTitle("2. Tarifas y costos", cursorY);
+      cursorY = drawSimpleTable(
+        ["Tarifa (USD)", "Valor de carga (USD)", "Costos extra (USD)", "Tasa dólar"],
+        [tarifaTexto, valorCargaTexto, costosVariosTexto, tasaDolarTexto],
+        cursorY
+      );
+
+      // 3. Resumen económico
+      cursorY = drawSectionTitle("3. Resumen económico", cursorY);
+
+      const precioLines = pdf.splitTextToSize(String(precioCLPTexto), contentWidth - 10);
+      const boxHeight = 18 + precioLines.length * 6;
+      cursorY = ensureSpace(boxHeight + 4, cursorY);
+
+      pdf.setFillColor(253, 240, 226); // #FDF0E2
+      pdf.setDrawColor(232, 206, 178);
+      pdf.rect(marginX, cursorY, contentWidth, boxHeight, "FD");
+
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(9);
+      pdf.setTextColor(0, 0, 0);
+      pdf.text("PRECIO FINAL (CLP)", marginX + 5, cursorY + 6);
+
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(13);
+      pdf.setTextColor(22, 163, 74); // #16A34A
+      let precioY = cursorY + 12.5;
+      precioLines.forEach((line) => {
+        pdf.text(line, marginX + 5, precioY);
+        precioY += 6;
+      });
+
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(8.5);
+      pdf.setTextColor(0, 0, 0);
+      pdf.text("Valor referencial", marginX + 5, cursorY + boxHeight - 3.5);
+
+      // Avanzar cursorY debajo del recuadro de Resumen económico
+      cursorY += boxHeight + 7;
+
+      // 4. Descripción y observaciones
+      cursorY = drawSectionTitle("4. Descripción y observaciones", cursorY);
+
+      const descripcionTexto =
+        cotizacion.description !== undefined &&
+        cotizacion.description !== null &&
+        String(cotizacion.description).trim() !== ""
+          ? String(cotizacion.description)
+          : "—";
+
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(10);
+      pdf.setTextColor(0, 0, 0);
+
+      const descripcionLines = pdf.splitTextToSize(descripcionTexto, contentWidth);
+      const lineHeightDesc = 5;
+
+      descripcionLines.forEach((line) => {
+        cursorY = ensureSpace(lineHeightDesc + 2, cursorY);
+        pdf.text(line, marginX, cursorY);
+        cursorY += lineHeightDesc;
       });
 
       const totalPaginas = pdf.internal.getNumberOfPages();
@@ -302,6 +463,7 @@ function HistorialCotizaciones({ user, forcedView }) {
         pdf.setPage(p);
         pdf.setFont("helvetica", "normal");
         pdf.setFontSize(8);
+        pdf.setTextColor(0, 0, 0);
         pdf.text(
           `Página ${p} de ${totalPaginas}`,
           pageWidth - marginX,
@@ -451,6 +613,9 @@ function HistorialCotizaciones({ user, forcedView }) {
       <div style={{ padding: "30px" }}>
         {/* BARRA DE BÚSQUEDA POR REFERENCIA Y FECHA */}
         <h3 style={{ fontSize: '1.2rem', marginBottom: '1rem', color: '#fa8a0e' }}>Filtros de búsqueda</h3>
+        <p style={{ fontSize: '0.92rem', marginTop: 0, marginBottom: '1rem', color: '#000000', textAlign: 'left' }}>
+          Consulta el historial de cotizaciones y genera un registro detallado.
+        </p>
         <form
           onSubmit={handleBuscar}
           style={{
@@ -561,17 +726,12 @@ function HistorialCotizaciones({ user, forcedView }) {
                 <thead>
                   <tr>
                     <th>#</th>
+                    <th>Fecha</th>
                     <th>Origen</th>
                     <th>Destino</th>
                     <th>Tránsito</th>
-                    <th>Peso</th>
+                    <th>Peso (t)</th>
                     <th>Contenedores</th>
-                    <th>Tarifa (USD)</th>
-                    <th>Valor Carga</th>
-                    <th>Costos varios</th>
-                    <th>Descripción</th>
-                    <th>Precio (CLP)</th>
-                    <th>Fecha</th>
                     {esHistorialGlobalAdmin && <th>Usuario</th>}
                     <th>Acciones</th>
                   </tr>
@@ -584,6 +744,11 @@ function HistorialCotizaciones({ user, forcedView }) {
                     return (
                       <tr key={cotizacionId}>
                         <td><strong>{q.numeroReferencia ? `${q.numeroReferencia}` : "—"}</strong></td>
+                        <td>
+                          {q.createdAt
+                            ? new Date(q.createdAt).toLocaleDateString("es-CL")
+                            : "—"}
+                        </td>
                         <td>{q.origen}</td>
                         <td>{q.destino}</td>
                         <td>
@@ -593,30 +758,8 @@ function HistorialCotizaciones({ user, forcedView }) {
                               ? `${q.days} días`
                               : "—"}
                         </td>
-                        <td>{q.weight} t</td>
+                        <td>{formatearNumeroPunto(q.weight)}</td>
                         <td>{q.contenedores ?? "—"}</td>
-                        <td>
-                          {q.tarifas
-                            ? `${formatearMilesPunto(q.tarifas.min)} - ${formatearMilesPunto(q.tarifas.max)}`
-                            : q.cost !== undefined && q.cost !== null
-                              ? formatearMilesPunto(q.cost)
-                              : "—"}
-                        </td>
-                        <td>{formatearMilesPunto(q.valorCarga)}</td>
-                        <td>{formatearMilesPunto(q.costosVarios)}</td>
-                        <td title={q.description || ""}>{formatearDescripcion(q.description)}</td>
-                        <td>
-                          {q.precioCLP && q.precioCLP.min !== undefined && q.precioCLP.max !== undefined
-                            ? q.precioCLP.min === q.precioCLP.max
-                              ? `$${Math.round(q.precioCLP.min).toLocaleString("es-CL")}`
-                              : `$${Math.round(q.precioCLP.min).toLocaleString("es-CL")} - $${Math.round(q.precioCLP.max).toLocaleString("es-CL")}`
-                            : "—"}
-                        </td>
-                        <td>
-                          {q.createdAt
-                            ? new Date(q.createdAt).toLocaleDateString("es-CL")
-                            : "—"}
-                        </td>
                         {esHistorialGlobalAdmin && <td>{q.userId?.username ?? "—"}</td>}
                         <td>
                           <button
