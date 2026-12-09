@@ -6,7 +6,11 @@ const userSchema = new mongoose.Schema(
         rut: { type: String, required: true, unique: true, trim: true },
         username: { type: String, required: true, unique: true },
         password: { type: String, required: true },
-        role: { type: String, enum: ['admin', 'usuario'], default: 'usuario' },
+        role: {
+            type: String,
+            enum: ['admin', 'usuario', 'deshabilitado'],
+            default: 'usuario'
+        },
         creadoPor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null }
     },
     { timestamps: { createdAt: true, updatedAt: false } }

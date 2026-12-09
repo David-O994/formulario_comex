@@ -1,4 +1,5 @@
 import express from 'express';
+import mongoose from 'mongoose';
 import User from '../models/User.js';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
@@ -11,6 +12,7 @@ const router = express.Router();
 const JWT_SECRET = process.env.JWT_SECRET;
 const COOKIE_NAME = 'session_token';
 const LIMITE_POR_PAGINA_DEFECTO = 50;
+const ROLES_VALIDOS = ['admin', 'usuario', 'deshabilitado'];
 
 const IDLE_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutos
 
@@ -187,7 +189,7 @@ router.post(
 
             const rolFinal = role || 'usuario';
 
-            if (!['admin', 'usuario'].includes(rolFinal)) {
+            if (!ROLES_VALIDOS.includes(rolFinal)) {
                 return res.status(400).json({
                     error: 'El rol seleccionado no es válido.'
                 });
@@ -446,6 +448,60 @@ router.get(
 
             return res.status(500).json({
                 error: 'No se pudo obtener la lista de usuarios'
+            });
+        }
+    }
+);
+
+// ============================================
+// ACTUALIZAR PRIVILEGIOS / ROL DE USUARIO (SOLO ADMIN)
+// ============================================
+
+router.patch(
+    '/admin/usuarios/:id/role',
+    authMiddleware,
+    adminMiddleware,
+    async (req, res) => {
+        try {
+            const { id } = req.params;
+            const { role } = req.body;
+
+            if (!mongoose.Types.ObjectId.isValid(id)) {
+                return res.status(400).json({
+                    error: 'El identificador de usuario no es válido.'
+                });
+            }
+
+            if (!ROLES_VALIDOS.includes(role)) {
+                return res.status(400).json({
+                    error: 'El rol seleccionado no es válido.'
+                });
+            }
+
+            const usuarioActualizado = await User.findByIdAndUpdate(
+                id,
+                { role },
+                { new: true, runValidators: true }
+            )
+                .select('-password')
+                .populate('creadoPor', 'username')
+                .lean();
+
+            if (!usuarioActualizado) {
+                return res.status(404).json({
+                    error: 'Usuario no encontrado.'
+                });
+            }
+
+            return res.json({
+                message: 'Privilegios actualizados correctamente.',
+                user: usuarioActualizado
+            });
+        } catch (error) {
+            console.error('Error al actualizar rol de usuario:', error);
+
+            return res.status(500).json({
+                error: 'No se pudieron actualizar los privilegios del usuario.'
             });
         }
     }

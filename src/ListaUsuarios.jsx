@@ -21,6 +21,7 @@ function formatearRol(rol) {
     const mapaRoles = {
         admin: "Admin",
         usuario: "Usuario",
+        deshabilitado: "Deshabilitado",
     };
     return mapaRoles[rol] || rol.charAt(0).toUpperCase() + rol.slice(1);
 }
@@ -28,6 +29,11 @@ function formatearRol(rol) {
 function ListaUsuarios({ user }) {
     const [usuarios, setUsuarios] = useState([]);
     const [loadingUsers, setLoadingUsers] = useState(false);
+
+    // Estado del modal de privilegios
+    const [usuarioEditando, setUsuarioEditando] = useState(null);
+    const [rolSeleccionado, setRolSeleccionado] = useState("usuario");
+    const [guardandoRol, setGuardandoRol] = useState(false);
 
     // Inputs del formulario de filtros
     const [rutInput, setRutInput] = useState("");
@@ -138,6 +144,64 @@ function ListaUsuarios({ user }) {
             fechaDesde: "",
             fechaHasta: "",
         });
+    };
+
+    const abrirModalPrivilegios = (usuarioItem) => {
+        setUsuarioEditando(usuarioItem);
+        setRolSeleccionado(
+            ["admin", "usuario", "deshabilitado"].includes(usuarioItem?.role)
+                ? usuarioItem.role
+                : "usuario"
+        );
+    };
+
+    const cerrarModalPrivilegios = () => {
+        if (guardandoRol) return;
+        setUsuarioEditando(null);
+    };
+
+    const handleGuardarPrivilegios = async (e) => {
+        e.preventDefault();
+        if (!usuarioEditando?._id || guardandoRol) return;
+
+        setGuardandoRol(true);
+
+        try {
+            const res = await apiFetch(
+                `http://localhost:3000/api/auth/admin/usuarios/${usuarioEditando._id}/role`,
+                {
+                    method: "PATCH",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({ role: rolSeleccionado }),
+                }
+            );
+
+            if (res.status === 401) {
+                return;
+            }
+
+            const data = await res.json();
+
+            if (!res.ok) {
+                throw new Error(data.error || "No se pudieron actualizar los privilegios.");
+            }
+
+            setUsuarios((prev) =>
+                prev.map((u) =>
+                    u._id === usuarioEditando._id
+                        ? { ...u, role: data.user?.role ?? rolSeleccionado }
+                        : u
+                )
+            );
+            setUsuarioEditando(null);
+        } catch (error) {
+            console.error("Error guardando privilegios:", error);
+            alert(error.message || "No se pudieron actualizar los privilegios.");
+        } finally {
+            setGuardandoRol(false);
+        }
     };
 
     const hayFiltrosActivos =
@@ -267,6 +331,7 @@ function ListaUsuarios({ user }) {
                                         <th>Rol</th>
                                         <th>Creado por</th>
                                         <th>Fecha de creación</th>
+                                        <th>Privilegios</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -277,6 +342,24 @@ function ListaUsuarios({ user }) {
                                             <td style={{ textAlign: "left" }}>{formatearRol(u.role)}</td>
                                             <td>{renderCreadoPor(u.creadoPor)}</td>
                                             <td>{u.createdAt ? new Date(u.createdAt).toLocaleString() : "-"}</td>
+                                            <td>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => abrirModalPrivilegios(u)}
+                                                    style={{
+                                                        padding: "0.35rem 0.75rem",
+                                                        fontSize: "0.82rem",
+                                                        borderRadius: "6px",
+                                                        border: "1px solid #cbd5e1",
+                                                        backgroundColor: "#ffffff",
+                                                        color: "#000000",
+                                                        cursor: "pointer",
+                                                        fontWeight: "600",
+                                                    }}
+                                                >
+                                                    Modificar
+                                                </button>
+                                            </td>
                                         </tr>
                                     ))}
                                 </tbody>
@@ -340,6 +423,104 @@ function ListaUsuarios({ user }) {
                     </Link>
                 </div>
             </div>
+
+            {usuarioEditando && (
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="modal-privilegios-titulo"
+                    style={{
+                        position: "fixed",
+                        inset: 0,
+                        backgroundColor: "rgba(15, 23, 42, 0.55)",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        zIndex: 999,
+                        padding: "1rem",
+                    }}
+                >
+                    <div
+                        style={{
+                            backgroundColor: "#ffffff",
+                            borderRadius: "10px",
+                            padding: "1.5rem",
+                            width: "100%",
+                            maxWidth: "400px",
+                            boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.2)",
+                            border: "1px solid #e2e8f0",
+                        }}
+                    >
+                        <h3 id="modal-privilegios-titulo" style={{ marginTop: 0, marginBottom: "0.5rem", fontSize: "1.1rem", color: "#0f172a" }}>
+                            Modificar privilegios
+                        </h3>
+                        <p style={{ marginTop: 0, marginBottom: "1rem", fontSize: "0.9rem", color: "#334155" }}>
+                            Usuario: <strong>{usuarioEditando.username}</strong> ({usuarioEditando.rut || "-"})
+                        </p>
+
+                        <form onSubmit={handleGuardarPrivilegios}>
+                            <label
+                                htmlFor="select-rol-usuario"
+                                style={{ display: "block", fontSize: "0.85rem", fontWeight: "600", marginBottom: "0.4rem", color: "#0f172a" }}
+                            >
+                                Rol
+                            </label>
+                            <select
+                                id="select-rol-usuario"
+                                value={rolSeleccionado}
+                                onChange={(e) => setRolSeleccionado(e.target.value)}
+                                disabled={guardandoRol}
+                                style={{
+                                    width: "100%",
+                                    padding: "0.55rem 0.65rem",
+                                    borderRadius: "6px",
+                                    border: "1px solid #cbd5e1",
+                                    fontSize: "0.9rem",
+                                    marginBottom: "1.25rem",
+                                    backgroundColor: "#ffffff",
+                                    color: "#000000",
+                                }}
+                            >
+                                <option value="admin">Administrador</option>
+                                <option value="usuario">Usuario</option>
+                                <option value="deshabilitado">Deshabilitado</option>
+                            </select>
+
+                            <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.6rem" }}>
+                                <button
+                                    type="button"
+                                    onClick={cerrarModalPrivilegios}
+                                    disabled={guardandoRol}
+                                    style={{
+                                        padding: "0.5rem 0.9rem",
+                                        borderRadius: "6px",
+                                        border: "1px solid #cbd5e1",
+                                        backgroundColor: "#ffffff",
+                                        color: "#000000",
+                                        cursor: guardandoRol ? "not-allowed" : "pointer",
+                                        fontWeight: "600",
+                                        fontSize: "0.88rem",
+                                    }}
+                                >
+                                    Cancelar
+                                </button>
+                                <button
+                                    type="submit"
+                                    className="button-primary-blue"
+                                    disabled={guardandoRol}
+                                    style={{
+                                        padding: "0.5rem 1rem",
+                                        fontSize: "0.88rem",
+                                        fontWeight: "600",
+                                    }}
+                                >
+                                    {guardandoRol ? "Guardando..." : "Guardar"}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
         </section>
     );
 }
