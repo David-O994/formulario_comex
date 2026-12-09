@@ -123,6 +123,23 @@ function HistorialCotizaciones({ user, forcedView }) {
       const tarifaTexto = cotizacion.tarifas
         ? `${formatearMilesPunto(cotizacion.tarifas.min)} - ${formatearMilesPunto(cotizacion.tarifas.max)}`
         : "—";
+
+      const tieneValorCarga =
+        cotizacion.valorCarga !== undefined &&
+        cotizacion.valorCarga !== null &&
+        cotizacion.valorCarga !== "" &&
+        Number.isFinite(Number(cotizacion.valorCarga));
+
+      const tieneCostosVarios =
+        cotizacion.costosVarios !== undefined &&
+        cotizacion.costosVarios !== null &&
+        cotizacion.costosVarios !== "" &&
+        Number.isFinite(Number(cotizacion.costosVarios));
+
+      const valorCargaNum = tieneValorCarga ? Number(cotizacion.valorCarga) : 0;
+      const costosVariosNum = tieneCostosVarios ? Number(cotizacion.costosVarios) : 0;
+      const sinCargaNiCostosExtra = !tieneValorCarga && !tieneCostosVarios;
+
       const valorCargaTexto = formatearMilesPunto(cotizacion.valorCarga);
       const costosVariosTexto = formatearMilesPunto(cotizacion.costosVarios);
       const tasaDolarTexto =
@@ -130,23 +147,59 @@ function HistorialCotizaciones({ user, forcedView }) {
           ? formatearNumeroPunto(cotizacion.tasaDolar)
           : "—";
 
-      const obtenerPrecioFinalTexto = () => {
-        const esExportacion = cotizacion.tipoOperacion === "Exportacion";
-        const valorCargaNum =
-          cotizacion.valorCarga !== undefined &&
-          cotizacion.valorCarga !== null &&
-          cotizacion.valorCarga !== "" &&
-          Number.isFinite(Number(cotizacion.valorCarga))
-            ? Number(cotizacion.valorCarga)
-            : 0;
-        const costosVariosNum =
-          cotizacion.costosVarios !== undefined &&
-          cotizacion.costosVarios !== null &&
-          cotizacion.costosVarios !== "" &&
-          Number.isFinite(Number(cotizacion.costosVarios))
-            ? Number(cotizacion.costosVarios)
-            : 0;
+      const esImportacion = cotizacion.tipoOperacion === "Importacion";
+      const esExportacion = cotizacion.tipoOperacion === "Exportacion";
+
+      const tieneTasaArancel =
+        cotizacion.tasaArancel !== undefined &&
+        cotizacion.tasaArancel !== null &&
+        cotizacion.tasaArancel !== "" &&
+        Number.isFinite(Number(cotizacion.tasaArancel));
+
+      const arancelTexto = esImportacion
+        ? tieneTasaArancel
+          ? Number(cotizacion.tasaArancel) === 0
+            ? "0%"
+            : "6%"
+          : "—"
+        : "—";
+
+      const ivaTexto = esImportacion
+        ? tieneValorCarga || tieneCostosVarios
+          ? "19%"
+          : "—"
+        : "—";
+
+            const obtenerPrecioFinalTexto = () => {
         const extraExportacion = valorCargaNum + costosVariosNum;
+
+        if (esImportacion && sinCargaNiCostosExtra) {
+          if (
+            cotizacion.tarifas?.min !== undefined &&
+            cotizacion.tarifas?.max !== undefined &&
+            cotizacion.tarifas?.min !== null &&
+            cotizacion.tarifas?.max !== null &&
+            Number.isFinite(Number(cotizacion.tarifas.min)) &&
+            Number.isFinite(Number(cotizacion.tarifas.max))
+          ) {
+            const minTarifa = Number(cotizacion.tarifas.min);
+            const maxTarifa = Number(cotizacion.tarifas.max);
+            return minTarifa === maxTarifa
+              ? formatearMilesPunto(minTarifa)
+              : `${formatearMilesPunto(minTarifa)} - ${formatearMilesPunto(maxTarifa)}`;
+          }
+
+          if (
+            cotizacion.cost !== undefined &&
+            cotizacion.cost !== null &&
+            cotizacion.cost !== "" &&
+            Number.isFinite(Number(cotizacion.cost))
+          ) {
+            return formatearMilesPunto(Number(cotizacion.cost));
+          }
+
+          return "—";
+        }
 
         if (esExportacion) {
           let minBase = null;
@@ -194,8 +247,8 @@ function HistorialCotizaciones({ user, forcedView }) {
             const minRedondeado = Math.round(totalMin);
             const maxRedondeado = Math.round(totalMax);
             return minRedondeado === maxRedondeado
-              ? `${formatearMilesPunto(minRedondeado)} USD`
-              : `${formatearMilesPunto(minRedondeado)} - ${formatearMilesPunto(maxRedondeado)} USD`;
+              ? formatearMilesPunto(minRedondeado)
+              : `${formatearMilesPunto(minRedondeado)} - ${formatearMilesPunto(maxRedondeado)}`;
           }
         }
 
@@ -221,14 +274,19 @@ function HistorialCotizaciones({ user, forcedView }) {
           const minUSD = Math.round(Number(cotizacion.precio.min));
           const maxUSD = Math.round(Number(cotizacion.precio.max));
           return minUSD === maxUSD
-            ? `${formatearMilesPunto(minUSD)} USD`
-            : `${formatearMilesPunto(minUSD)} - ${formatearMilesPunto(maxUSD)} USD`;
+            ? formatearMilesPunto(minUSD)
+            : `${formatearMilesPunto(minUSD)} - ${formatearMilesPunto(maxUSD)}`;
         }
 
         return "—";
       };
 
       const precioCLPTexto = obtenerPrecioFinalTexto();
+      const tituloPrecioFinal =
+        esImportacion && !sinCargaNiCostosExtra
+          ? "PRECIO FINAL (CLP)"
+          : "PRECIO FINAL";
+
 
       const ensureSpace = (neededHeight, currentY) => {
         if (currentY + neededHeight > pageHeight - 16) {
@@ -397,8 +455,8 @@ function HistorialCotizaciones({ user, forcedView }) {
       // 2. Tarifas y costos
       cursorY = drawSectionTitle("2. Tarifas y costos", cursorY);
       cursorY = drawSimpleTable(
-        ["Tarifa (USD)", "Valor de carga (USD)", "Costos extra (USD)", "Tasa dólar"],
-        [tarifaTexto, valorCargaTexto, costosVariosTexto, tasaDolarTexto],
+        ["Tarifa (USD)", "Valor de carga (USD)", "Costos extra (USD)", "Arancel", "IVA", "Tasa dólar"],
+        [tarifaTexto, valorCargaTexto, costosVariosTexto, arancelTexto, ivaTexto, tasaDolarTexto],
         cursorY
       );
 
@@ -416,7 +474,7 @@ function HistorialCotizaciones({ user, forcedView }) {
       pdf.setFont("helvetica", "bold");
       pdf.setFontSize(9);
       pdf.setTextColor(0, 0, 0);
-      pdf.text("PRECIO FINAL (CLP)", marginX + 5, cursorY + 6);
+      pdf.text(tituloPrecioFinal, marginX + 5, cursorY + 6);
 
       pdf.setFont("helvetica", "bold");
       pdf.setFontSize(13);
@@ -428,7 +486,7 @@ function HistorialCotizaciones({ user, forcedView }) {
       });
 
       pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(8.5);
+      pdf.setFontSize(9.5);
       pdf.setTextColor(0, 0, 0);
       pdf.text("Valor referencial", marginX + 5, cursorY + boxHeight - 3.5);
 
