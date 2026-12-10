@@ -113,6 +113,18 @@ html, body, #root {
   cursor: not-allowed;
 }
 
+.button-secondary {
+  background-color: #3e3e3e;
+  color: #ffffff;
+  border: 1px solid #3e3e3e;
+  border-radius: 6px;
+  padding: 10px 18px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease, opacity 0.2s ease, border-color 0.2s ease;
+}
+
 .dashboard-content {
   width: 100%;
   max-width: 1150px;

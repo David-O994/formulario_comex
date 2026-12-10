@@ -257,19 +257,9 @@ function ListaUsuarios({ user }) {
 
                             <button
                                 type="button"
+                                class="button-secondary"
                                 onClick={handleLimpiarFiltros}
                                 disabled={loadingUsers}
-                                style={{
-                                    padding: "0.5rem 0.9rem",
-                                    fontSize: "0.88rem",
-                                    borderRadius: "6px",
-                                    border: "1px solid #cbd5e1",
-                                    backgroundColor: "#ffffff",
-                                    color: "#000000",
-                                    cursor: "pointer",
-                                    fontWeight: "600",
-                                    width: "50%",
-                                }}
                             >
                                 Limpiar
                             </button>
@@ -345,17 +335,8 @@ function ListaUsuarios({ user }) {
                                             <td>
                                                 <button
                                                     type="button"
+                                                    class="button-export-pdf"
                                                     onClick={() => abrirModalPrivilegios(u)}
-                                                    style={{
-                                                        padding: "0.35rem 0.75rem",
-                                                        fontSize: "0.82rem",
-                                                        borderRadius: "6px",
-                                                        border: "1px solid #cbd5e1",
-                                                        backgroundColor: "#ffffff",
-                                                        color: "#000000",
-                                                        cursor: "pointer",
-                                                        fontWeight: "600",
-                                                    }}
                                                 >
                                                     Modificar
                                                 </button>
@@ -489,18 +470,9 @@ function ListaUsuarios({ user }) {
                             <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.6rem" }}>
                                 <button
                                     type="button"
+                                    class="button-secondary"
                                     onClick={cerrarModalPrivilegios}
                                     disabled={guardandoRol}
-                                    style={{
-                                        padding: "0.5rem 0.9rem",
-                                        borderRadius: "6px",
-                                        border: "1px solid #cbd5e1",
-                                        backgroundColor: "#ffffff",
-                                        color: "#000000",
-                                        cursor: guardandoRol ? "not-allowed" : "pointer",
-                                        fontWeight: "600",
-                                        fontSize: "0.88rem",
-                                    }}
                                 >
                                     Cancelar
                                 </button>

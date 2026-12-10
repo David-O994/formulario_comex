@@ -1,4 +1,13 @@
 import { Link } from "react-router-dom";
+import {
+  LogIn,
+  UserPlus,
+  FilePlus2,
+  FileSpreadsheet,
+  Users,
+  ClipboardList,
+  History,
+} from "lucide-react";
 import HistorialCotizaciones from "./HistorialCotizaciones";
 import ListaUsuarios from "./ListaUsuarios";
 import "./MainApp.css";
@@ -136,7 +145,7 @@ function MainApp({ user, token, onLogout, forcedView }) {
                     : "Bienvenido"}
                 </h1>
 
-                <p style={{color:"#000000"}}>
+                <p style={{ color: "#000000" }}>
                   {esAdmin
                     ? "Administra los usuarios y consulta las cotizaciones."
                     : esUsuario
@@ -157,9 +166,11 @@ function MainApp({ user, token, onLogout, forcedView }) {
               >
                 {!estaAutenticado && (
                   <Link to="/login" className="dashboard-card" style={{ textDecoration: "none" }}>
-                    <span className="dashboard-card-icon">↪</span>
+                    <span className="dashboard-card-icon">
+                      <LogIn size={24} aria-hidden="true" />
+                    </span>
                     <h2>Iniciar sesión</h2>
-                    <p>Accede a tu cuenta para continuar.</p>
+                    <p style={{ color: "#000000" }}>Accede a tu cuenta para continuar.</p>
                     <span className="dashboard-card-link">
                       Ingresar →
                     </span>
@@ -170,27 +181,33 @@ function MainApp({ user, token, onLogout, forcedView }) {
                   <>
                     {/* FILA 1: Crear usuario | Crear cotización | Módulo Cotizador */}
                     <Link to="/admin/crear-usuario" className="dashboard-card" style={{ textDecoration: "none" }}>
-                      <span className="dashboard-card-icon">＋</span>
+                      <span className="dashboard-card-icon">
+                        <UserPlus size={24} aria-hidden="true" />
+                      </span>
                       <h2>Crear usuario</h2>
-                      <p style={{color:"#000000"}}>Registra una nueva cuenta de usuario.</p>
+                      <p style={{ color: "#000000" }}>Registra una nueva cuenta de usuario.</p>
                       <span className="dashboard-card-link">
                         Crear usuario →
                       </span>
                     </Link>
 
                     <Link to="/cotizaciones/crear" className="dashboard-card" style={{ textDecoration: "none" }}>
-                      <span className="dashboard-card-icon">＋</span>
+                      <span className="dashboard-card-icon">
+                        <FilePlus2 size={24} aria-hidden="true" />
+                      </span>
                       <h2>Crear cotización</h2>
-                      <p style={{color:"#000000"}}>Completa los datos de tu próximo envío.</p>
+                      <p style={{ color: "#000000" }}>Completa los datos de tu próxima cotización.</p>
                       <span className="dashboard-card-link">
                         Crear cotización →
                       </span>
                     </Link>
 
                     <Link to="/cotizador" className="dashboard-card" style={{ textDecoration: "none" }}>
-                      <span className="dashboard-card-icon">📊</span>
-                      <h2>Módulo Cotizador</h2>
-                      <p style={{color:"#000000"}}>Sube y gestiona las tarifas desde Excel.</p>
+                      <span className="dashboard-card-icon">
+                        <FileSpreadsheet size={24} aria-hidden="true" />
+                      </span>
+                      <h2>Plantilla Excel</h2>
+                      <p style={{ color: "#000000" }}>Maneja los parámetros del cotizador.</p>
                       <span className="dashboard-card-link">
                         Ir al cotizador →
                       </span>
@@ -198,27 +215,33 @@ function MainApp({ user, token, onLogout, forcedView }) {
 
                     {/* FILA 2: Listado de usuarios | Mis cotizaciones | Historial de cotizaciones */}
                     <Link to="/admin/lista-usuarios" className="dashboard-card" style={{ textDecoration: "none" }}>
-                      <span className="dashboard-card-icon">👥</span>
+                      <span className="dashboard-card-icon">
+                        <Users size={24} aria-hidden="true" />
+                      </span>
                       <h2>Listado de usuarios</h2>
-                      <p style={{color:"#000000"}}>Consulta los usuarios registrados en el sistema.</p>
+                      <p style={{ color: "#000000" }}>Consulta los usuarios registrados en el sistema.</p>
                       <span className="dashboard-card-link">
                         Ver usuarios →
                       </span>
                     </Link>
 
                     <Link to="/mis-cotizaciones" className="dashboard-card" style={{ textDecoration: "none" }}>
-                      <span className="dashboard-card-icon">📋</span>
+                      <span className="dashboard-card-icon">
+                        <ClipboardList size={24} aria-hidden="true" />
+                      </span>
                       <h2>Mis cotizaciones</h2>
-                      <p style={{color:"#000000"}}>Revisa el historial de tus envíos realizados.</p>
+                      <p style={{ color: "#000000" }}>Revisa el historial de tus cotizaciones.</p>
                       <span className="dashboard-card-link">
                         Ver mi historial →
                       </span>
                     </Link>
 
                     <Link to="/admin/historial" className="dashboard-card" style={{ textDecoration: "none" }}>
-                      <span className="dashboard-card-icon">▤</span>
+                      <span className="dashboard-card-icon">
+                        <History size={24} aria-hidden="true" />
+                      </span>
                       <h2>Historial de cotizaciones</h2>
-                      <p style={{color:"#000000"}}>Consulta las cotizaciones disponibles.</p>
+                      <p style={{ color: "#000000" }}>Consulta las cotizaciones disponibles.</p>
                       <span className="dashboard-card-link">
                         Ver historial →
                       </span>
@@ -229,18 +252,22 @@ function MainApp({ user, token, onLogout, forcedView }) {
                 {esUsuario && (
                   <>
                     <Link to="/cotizaciones/crear" className="dashboard-card" style={{ textDecoration: "none" }}>
-                      <span className="dashboard-card-icon">＋</span>
+                      <span className="dashboard-card-icon">
+                        <FilePlus2 size={24} aria-hidden="true" />
+                      </span>
                       <h2>Crear cotización</h2>
-                      <p style={{color:"#000000"}}>Completa los datos de tu próximo envío.</p>
+                      <p style={{ color: "#000000" }}>Completa los datos de tu próximo envío.</p>
                       <span className="dashboard-card-link">
                         Crear cotización →
                       </span>
                     </Link>
 
                     <Link to="/mis-cotizaciones" className="dashboard-card" style={{ textDecoration: "none" }}>
-                      <span className="dashboard-card-icon">📋</span>
+                      <span className="dashboard-card-icon">
+                        <ClipboardList size={24} aria-hidden="true" />
+                      </span>
                       <h2>Mis cotizaciones</h2>
-                      <p style={{color:"#000000"}}>Revisa el historial de tus envíos realizados.</p>
+                      <p style={{ color: "#000000" }}>Revisa el historial de tus envíos realizados.</p>
                       <span className="dashboard-card-link">
                         Ver mi historial →
                       </span>

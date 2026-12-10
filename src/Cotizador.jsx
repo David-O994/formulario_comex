@@ -402,6 +402,7 @@ export default function Cotizador({ user, onLogout }) {
                                             <th>#</th>
                                             <th>Nombre del archivo</th>
                                             <th>Fecha de creación</th>
+                                            <th>Registros</th>
                                             <th>Resumen</th>
                                             <th>Acciones</th>
                                         </tr>
@@ -412,27 +413,27 @@ export default function Cotizador({ user, onLogout }) {
                                                 <td><strong>{copia.version}</strong></td>
                                                 <td>{copia.nombreArchivo}</td>
                                                 <td>{copia.createdAt ? new Date(copia.createdAt).toLocaleString() : '—'}</td>
+                                                <td>{copia.resumen?.total ?? copia.registros?.length ?? 0} {' '}</td>
                                                 <td>
-                                                    <strong>Registros:</strong> {copia.resumen?.total ?? copia.registros?.length ?? 0} |{' '}
                                                     <strong>Nuevos:</strong> {copia.resumen?.nuevos ?? 0} |{' '}
                                                     <strong>Modificados:</strong> {copia.resumen?.modificados ?? 0} |{' '}
                                                     <strong>Eliminados:</strong> {copia.resumen?.eliminados ?? 0}
                                                 </td>
                                                 <td>
-                                                    <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                                                    <div style={{ display: 'inline-flex', flexDirection: 'column', gap: '0.4rem', width: '100%' }}>
                                                         <button
-                                                            class="button-logout"
+                                                            class="button-export-pdf"
                                                             type="button"
                                                             onClick={() => setCopiaModal(copia)}
-                                                            style={{ cursor: 'pointer', padding: '0.3rem 0.65rem' }}
+                                                            style={{ cursor: 'pointer', padding: '0.3rem 0.65rem', width: '100%', boxSizing: 'border-box', textAlign: 'center' }}
                                                         >
                                                             Ver
                                                         </button>
                                                         <button
-                                                            class="button-logout"
+                                                            class="button-export-pdf"
                                                             type="button"
                                                             onClick={() => setCopiaConfirmar(copia)}
-                                                            style={{ cursor: 'pointer', padding: '0.3rem 0.65rem' }}
+                                                            style={{ cursor: 'pointer', padding: '0.3rem 0.65rem', width: '100%', boxSizing: 'border-box', textAlign: 'center' }}
                                                         >
                                                             Cargar
                                                         </button>
@@ -603,19 +604,11 @@ export default function Cotizador({ user, onLogout }) {
                         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
                             <button
                                 type="button"
+                                class="button-secondary"
                                 onClick={() => setCopiaConfirmar(null)}
                                 disabled={cargandoVersion}
-                                style={{
-                                    cursor: cargandoVersion ? 'not-allowed' : 'pointer',
-                                    padding: '0.45rem 1rem',
-                                    borderRadius: '6px',
-                                    border: '1px solid #cbd5e1',
-                                    backgroundColor: '#f8fafc',
-                                    color: '#1e293b',
-                                    fontWeight: '600'
-                                }}
                             >
-                                No
+                                Cancelar
                             </button>
                             <button
                                 type="button"
