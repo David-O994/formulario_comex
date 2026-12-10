@@ -15,7 +15,7 @@ const formularioInicial = {
   unidadPeso: "kg", // "kg" o "t"
   valorCarga: "",   // Opcional
   costosVarios: "", // Opcional
-  tasaArancel: "6", // "6" o "0"
+  tasaArancel: "0", // "6" o "0"
   description: "",
 };
 
@@ -264,6 +264,20 @@ function CrearCotizacion({ user, onLogout }) {
         const pesoEnToneladas = formulario.unidadPeso === "t" ? pesoNum : pesoNum / 1000;
         if (pesoEnToneladas > LIMITE_TONELADAS) {
           nuevosErrores.weight = `El peso no puede superar las ${formatMiles(LIMITE_TONELADAS)} toneladas.`;
+        }
+      }
+
+      if (String(formulario.valorCarga).trim() !== "") {
+        const valorCargaNum = Number(formulario.valorCarga);
+        if (!Number.isFinite(valorCargaNum) || valorCargaNum <= 0) {
+          nuevosErrores.valorCarga = "El valor de carga debe ser mayor que 0.";
+        }
+      }
+
+      if (String(formulario.costosVarios).trim() !== "") {
+        const costosVariosNum = Number(formulario.costosVarios);
+        if (!Number.isFinite(costosVariosNum) || costosVariosNum <= 0) {
+          nuevosErrores.costosVarios = "Los costos varios deben ser mayores que 0.";
         }
       }
 
@@ -720,18 +734,20 @@ function CrearCotizacion({ user, onLogout }) {
                   {errores.weight && <span className="error">{errores.weight}</span>}
                 </div>
 
-                <div className="field">
+                                <div className="field">
                   <label htmlFor="valorCarga" style={{ textAlign: "left" }}>Valor de carga (Opcional)</label>
                   <input
                     id="valorCarga"
                     type="number"
                     name="valorCarga"
-                    min="0"
+                    min="0.01"
                     step="any"
                     value={formulario.valorCarga}
                     onChange={manejarCambio}
+                    className={errores.valorCarga ? "input-error" : ""}
                     placeholder="Ej: 50000"
                   />
+                  {errores.valorCarga && <span className="error">{errores.valorCarga}</span>}
 
                   {formulario.tipoOperacion === "Importacion" &&
                     formulario.valorCarga !== "" &&
@@ -773,13 +789,16 @@ function CrearCotizacion({ user, onLogout }) {
                     id="costosVarios"
                     type="number"
                     name="costosVarios"
-                    min="0"
+                    min="0.01"
                     step="any"
                     value={formulario.costosVarios}
                     onChange={manejarCambio}
+                    className={errores.costosVarios ? "input-error" : ""}
                     placeholder="Ej: 1500"
                   />
+                  {errores.costosVarios && <span className="error">{errores.costosVarios}</span>}
                 </div>
+
 
                 <div className="field">
                   <label htmlFor="description" style={{ textAlign: "left" }}>Descripción <span>(*)</span></label>
