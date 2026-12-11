@@ -734,7 +734,7 @@ function CrearCotizacion({ user, onLogout }) {
                   {errores.weight && <span className="error">{errores.weight}</span>}
                 </div>
 
-                                <div className="field">
+                <div className="field">
                   <label htmlFor="valorCarga" style={{ textAlign: "left" }}>Valor de carga (Opcional)</label>
                   <input
                     id="valorCarga"
@@ -749,38 +749,81 @@ function CrearCotizacion({ user, onLogout }) {
                   />
                   {errores.valorCarga && <span className="error">{errores.valorCarga}</span>}
 
-                  {formulario.tipoOperacion === "Importacion" &&
-                    formulario.valorCarga !== "" &&
-                    !isNaN(Number(formulario.valorCarga)) &&
-                    Number(formulario.valorCarga) > 0 && (
-                      <div style={{ marginTop: "0.75rem", padding: "0.5rem", backgroundColor: "#f8f9fa", borderRadius: "4px", border: "1px solid #e9ecef" }}>
-                        <label style={{ display: "block", fontSize: "0.85rem", color: "#000000", marginBottom: "0.3rem", fontWeight: "bold", textAlign: "left" }}>
+                  {formulario.tipoOperacion === "Importacion" && (() => {
+                    const valorCargaIngresado = Number(formulario.valorCarga);
+                    const habilitarArancel =
+                      formulario.valorCarga !== "" &&
+                      Number.isFinite(valorCargaIngresado) &&
+                      valorCargaIngresado > 0;
+
+                    return (
+                      <div
+                        style={{
+                          marginTop: "0.75rem",
+                          padding: "0.5rem",
+                          backgroundColor: "#f8f9fa",
+                          borderRadius: "4px",
+                          border: "1px solid #e9ecef",
+                          opacity: habilitarArancel ? 1 : 0.65,
+                        }}
+                      >
+                        <label
+                          style={{
+                            display: "block",
+                            fontSize: "0.85rem",
+                            color: "#000000",
+                            marginBottom: "0.3rem",
+                            fontWeight: "bold",
+                            textAlign: "left",
+                          }}
+                        >
                           Tasa de Arancel Aduanero:
                         </label>
                         <div style={{ display: "flex", gap: "1.5rem" }}>
-                          <label style={{ fontWeight: "normal", cursor: "pointer", fontSize: "0.9rem", display: "flex", alignItems: "center", gap: "0.3rem" }}>
+                          <label
+                            style={{
+                              fontWeight: "normal",
+                              cursor: habilitarArancel ? "pointer" : "not-allowed",
+                              fontSize: "0.9rem",
+                              display: "flex",
+                              alignItems: "center",
+                              gap: "0.3rem",
+                            }}
+                          >
                             <input
                               type="radio"
                               name="tasaArancel"
                               value="6"
                               checked={formulario.tasaArancel === "6"}
                               onChange={manejarCambio}
+                              disabled={!habilitarArancel}
                             />
                             6% (General)
                           </label>
-                          <label style={{ fontWeight: "normal", cursor: "pointer", fontSize: "0.9rem", display: "flex", alignItems: "center", gap: "0.3rem" }}>
+                          <label
+                            style={{
+                              fontWeight: "normal",
+                              cursor: habilitarArancel ? "pointer" : "not-allowed",
+                              fontSize: "0.9rem",
+                              display: "flex",
+                              alignItems: "center",
+                              gap: "0.3rem",
+                            }}
+                          >
                             <input
                               type="radio"
                               name="tasaArancel"
                               value="0"
                               checked={formulario.tasaArancel === "0"}
                               onChange={manejarCambio}
+                              disabled={!habilitarArancel}
                             />
                             0% (Exento)
                           </label>
                         </div>
                       </div>
-                    )}
+                    );
+                  })()}
                 </div>
 
                 <div className="field">
